@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { languages, profile, skills } from '../data/content'
 import { SectionHeading } from './Projects'
+import { asset } from '../lib/asset'
 
 export function About() {
   const [miliPeeking, setMiliPeeking] = useState(false)
@@ -39,7 +40,7 @@ export function About() {
         >
           <figure className="relative overflow-hidden rounded-3xl border border-white/5">
             <img
-              src="/images/nina-800.webp"
+              src={asset('/images/nina-800.webp')}
               alt="Nina Repetto smiling outdoors"
               width={800}
               height={800}
@@ -70,7 +71,7 @@ export function About() {
               <AnimatePresence>
                 {miliPeeking && (
                   <motion.img
-                    src="/images/mili-4.webp"
+                    src={asset('/images/mili-4.webp')}
                     alt="Mili peeking over the card"
                     width={640}
                     height={621}

@@ -1,14 +1,15 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef } from 'react'
+import { asset } from '../lib/asset'
 
 // Everything about Mili, the cat. Easter eggs only — nothing here is linked from the main navigation.
 
 const miliPhotos = [
-  { src: '/images/mili-1.webp', w: 640, h: 448, caption: 'sunbathing ☀️', alt: 'Mili stretched out on warm stone tiles' },
-  { src: '/images/mili-2.webp', w: 304, h: 640, caption: 'window supervisor', alt: 'Mili sitting on a sunny windowsill' },
-  { src: '/images/mili-3.webp', w: 622, h: 640, caption: 'do not disturb', alt: 'Mili lying down, looking over her shoulder' },
-  { src: '/images/mili-4.webp', w: 640, h: 621, caption: 'loaf mode 🍞', alt: 'Mili sitting like a loaf on a grey armchair' },
-  { src: '/images/mili-5.webp', w: 640, h: 536, caption: 'balcony patrol', alt: 'Mili walking along the balcony, tail up' },
+  { src: asset('/images/mili-1.webp'), w: 640, h: 448, caption: 'sunbathing ☀️', alt: 'Mili stretched out on warm stone tiles' },
+  { src: asset('/images/mili-2.webp'), w: 304, h: 640, caption: 'window supervisor', alt: 'Mili sitting on a sunny windowsill' },
+  { src: asset('/images/mili-3.webp'), w: 622, h: 640, caption: 'do not disturb', alt: 'Mili lying down, looking over her shoulder' },
+  { src: asset('/images/mili-4.webp'), w: 640, h: 621, caption: 'loaf mode 🍞', alt: 'Mili sitting like a loaf on a grey armchair' },
+  { src: asset('/images/mili-5.webp'), w: 640, h: 536, caption: 'balcony patrol', alt: 'Mili walking along the balcony, tail up' },
 ]
 
 /** Opened from the ⌘K menu by searching "cat" or "Mili". */
@@ -113,7 +114,7 @@ export function MiliWalk({ active, onDone }: { active: boolean; onDone: () => vo
             <span className="font-hand absolute -top-8 left-2 rounded-full bg-white px-3 py-0.5 text-xl whitespace-nowrap text-stone-800 shadow-lg">
               mrrp? 🐾
             </span>
-            <img src="/images/mili-5.webp" alt="Mili walking across the page" width={640} height={536} className="h-40 w-auto drop-shadow-[0_8px_12px_rgba(0,0,0,0.6)]" />
+            <img src={asset('/images/mili-5.webp')} alt="Mili walking across the page" width={640} height={536} className="h-40 w-auto drop-shadow-[0_8px_12px_rgba(0,0,0,0.6)]" />
           </motion.div>
         </motion.div>
       )}

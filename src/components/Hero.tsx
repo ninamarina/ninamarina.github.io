@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { useRef } from 'react'
 import { profile, stats } from '../data/content'
+import { asset } from '../lib/asset'
 
 // Placeholder hero canvas: DOM stickies draggable with Motion.
 // Will be replaced by the Canvas 2D engine.
@@ -71,7 +72,7 @@ export function Hero() {
           >
             <figure className="pointer-events-none absolute w-[24%]" style={{ left: '64.5%', top: '66%' }}>
               <img
-                src="/images/mili-1.webp"
+                src={asset('/images/mili-1.webp')}
                 alt="Mili the cat, stretched out sunbathing"
                 width={640}
                 height={448}
@@ -89,8 +90,8 @@ export function Hero() {
               className="absolute w-[32%] cursor-grab touch-none select-none rounded-sm bg-white p-2 pb-1 shadow-xl shadow-black/50 active:cursor-grabbing"
             >
               <img
-                src="/images/nina-400.webp"
-                srcSet="/images/nina-400.webp 400w, /images/nina-800.webp 800w"
+                src={asset('/images/nina-400.webp')}
+                srcSet={`${asset('/images/nina-400.webp')} 400w, ${asset('/images/nina-800.webp')} 800w`}
                 sizes="(min-width: 768px) 170px, 30vw"
                 alt="Portrait of Nina Repetto, smiling, outdoors under green trees"
                 width={400}
