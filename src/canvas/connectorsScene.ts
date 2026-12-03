@@ -262,8 +262,8 @@ export function sampleBoard({ portrait = false } = {}) {
   const link = (from: string, fromSide: Side, to: string, toSide: Side): Connector => ({ from, fromSide, to, toSide })
   const connectors: Connector[] = [
     ...['users', 'funnel', 'sketch', 'bench'].flatMap((id) => [link('goal', 'east', id, 'west'), link(id, 'east', 'proto', 'west')]),
-    link('proto', 'east', 'ship', 'south'),
-    link('proto', 'east', 'measure', 'north'),
+    link('proto', 'east', 'ship', 'west'),
+    link('proto', 'east', 'measure', 'west'),
   ]
   // Transposing the board swaps east/south and west/north.
   const swap: Record<Side, Side> = { east: 'south', south: 'east', west: 'north', north: 'west' }

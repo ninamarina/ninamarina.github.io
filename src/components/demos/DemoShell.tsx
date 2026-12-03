@@ -30,8 +30,8 @@ export function DemoShell<S extends DemoScene>({
   variant?: 'dialog' | 'card'
   /** Accessible description of the canvas and how to use it. */
   label: string
-  /** Short usage line shown in the corner. */
-  hint: string
+  /** Short usage line shown in the corner, if any. */
+  hint?: string
   createScene: (portrait: boolean) => S
   /**
    * Card only: a plain click or tap on the canvas calls this (to open the case study). Drags still
@@ -128,9 +128,11 @@ export function DemoShell<S extends DemoScene>({
         </button>
       </div>
 
-      <p className="pointer-events-none absolute bottom-3 left-3 hidden max-w-[55%] text-[11px] leading-snug text-subtle sm:block">
-        {hint}
-      </p>
+      {hint && (
+        <p className="pointer-events-none absolute bottom-3 left-3 hidden max-w-[55%] text-[11px] leading-snug text-subtle sm:block">
+          {hint}
+        </p>
+      )}
     </div>
   )
 }

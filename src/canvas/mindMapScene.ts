@@ -28,8 +28,8 @@ const FONT = 'Inter, ui-sans-serif, system-ui, sans-serif'
 const NODE = { font: 16, padX: 18, minW: 72, h: 40 }
 const ROOT = { font: 20, padX: 24, minW: 120, h: 54 }
 /** Branch colors, given to each of the root's children in turn. */
-const BRANCH_LIGHT = ['#4a8c4f', '#b3261e', '#c2508a', '#2f6db5', '#c27c0e', '#7b52c7']
-const BRANCH_DARK = ['#7cc47f', '#f07167', '#f08cc0', '#6ea8ff', '#f0b45a', '#b394f5']
+const BRANCH_LIGHT = ['#16a34a', '#e5322d', '#e0368c', '#2f6db5', '#c27c0e', '#7b52c7']
+const BRANCH_DARK = ['#3ee07a', '#ff5a52', '#ff5cb0', '#6ea8ff', '#f0b45a', '#b394f5']
 /** Node positions ease toward their layout, closing ~63% of the distance every this many ms. */
 const EASE_MS = 70
 /** On-screen radius of the round buttons around a selected node. */

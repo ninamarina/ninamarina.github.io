@@ -16,7 +16,7 @@ export function MindMapDemo({ variant = 'dialog', onActivate }: { variant?: 'dia
       label="Interactive mind map. Select a node, then press Tab to add a child, Enter to add a sibling, F2 to rename, Delete to remove it, and Escape to deselect. Drag a node onto another to move its branch, or a first-level branch across the root to move it to the other side. Arrow keys pan, plus and minus zoom."
       hint={
         variant === 'card'
-          ? 'Drag a branch across the root · double-click to rename · scroll to zoom'
+          ? undefined // the card is too narrow to fit it beside the zoom controls
           : 'Select a node · Tab adds a child · Enter a sibling · double-click to rename · drag a branch onto a node, or across the root'
       }
       createScene={() => {
