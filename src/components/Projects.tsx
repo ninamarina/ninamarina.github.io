@@ -37,7 +37,7 @@ function ProjectCard({ project: p, index, onOpen }: { project: Project; index: n
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-60px' }}
       transition={{ duration: 0.5, delay: (index % 3) * 0.06 }}
-      className={`group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-surface/70 p-5 text-left transition-colors has-[>button:focus-visible]:outline-2 has-[>button:focus-visible]:outline-offset-2 has-[>button:focus-visible]:outline-sky-400 ${a.border} ${sizeClasses[p.size]}`}
+      className={`group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-surface/70 p-5 text-left transition-[translate,box-shadow,border-color] duration-300 ease-out hover:-translate-y-1.5 hover:shadow-2xl has-[>button:focus-visible]:-translate-y-1.5 has-[>button:focus-visible]:shadow-2xl motion-reduce:translate-y-0! has-[>button:focus-visible]:outline-2 has-[>button:focus-visible]:outline-offset-2 has-[>button:focus-visible]:outline-sky-400 ${a.border} ${a.shadow} ${sizeClasses[p.size]}`}
     >
       <div
         aria-hidden="true"

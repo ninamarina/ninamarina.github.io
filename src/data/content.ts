@@ -6,7 +6,7 @@ export type Accent = 'violet' | 'sky' | 'emerald' | 'amber' | 'rose'
 // Classes are written out in full so Tailwind can find them.
 export const accents: Record<
   Accent,
-  { text: string; dot: string; chip: string; glow: string; border: string }
+  { text: string; dot: string; chip: string; glow: string; border: string; shadow: string }
 > = {
   violet: {
     text: 'text-violet-700 dark:text-violet-300',
@@ -14,6 +14,7 @@ export const accents: Record<
     chip: 'bg-violet-500/10 text-violet-800 ring-violet-500/25 dark:bg-violet-400/10 dark:text-violet-200 dark:ring-violet-400/20',
     glow: 'from-violet-400/20 dark:from-violet-500/20',
     border: 'hover:border-violet-500/40 dark:hover:border-violet-400/40',
+    shadow: 'hover:shadow-violet-500/20 dark:hover:shadow-violet-950/60',
   },
   sky: {
     text: 'text-sky-700 dark:text-sky-300',
@@ -21,6 +22,7 @@ export const accents: Record<
     chip: 'bg-sky-500/10 text-sky-800 ring-sky-500/25 dark:bg-sky-400/10 dark:text-sky-200 dark:ring-sky-400/20',
     glow: 'from-sky-400/20 dark:from-sky-500/20',
     border: 'hover:border-sky-500/40 dark:hover:border-sky-400/40',
+    shadow: 'hover:shadow-sky-500/20 dark:hover:shadow-sky-950/60',
   },
   emerald: {
     text: 'text-emerald-700 dark:text-emerald-300',
@@ -28,6 +30,7 @@ export const accents: Record<
     chip: 'bg-emerald-500/10 text-emerald-800 ring-emerald-500/25 dark:bg-emerald-400/10 dark:text-emerald-200 dark:ring-emerald-400/20',
     glow: 'from-emerald-400/20 dark:from-emerald-500/20',
     border: 'hover:border-emerald-500/40 dark:hover:border-emerald-400/40',
+    shadow: 'hover:shadow-emerald-500/20 dark:hover:shadow-emerald-950/60',
   },
   amber: {
     text: 'text-amber-700 dark:text-amber-300',
@@ -35,6 +38,7 @@ export const accents: Record<
     chip: 'bg-amber-500/10 text-amber-800 ring-amber-500/25 dark:bg-amber-400/10 dark:text-amber-200 dark:ring-amber-400/20',
     glow: 'from-amber-400/20 dark:from-amber-500/20',
     border: 'hover:border-amber-500/40 dark:hover:border-amber-400/40',
+    shadow: 'hover:shadow-amber-500/20 dark:hover:shadow-amber-950/60',
   },
   rose: {
     text: 'text-rose-700 dark:text-rose-300',
@@ -42,6 +46,7 @@ export const accents: Record<
     chip: 'bg-rose-500/10 text-rose-800 ring-rose-500/25 dark:bg-rose-400/10 dark:text-rose-200 dark:ring-rose-400/20',
     glow: 'from-rose-400/20 dark:from-rose-500/20',
     border: 'hover:border-rose-500/40 dark:hover:border-rose-400/40',
+    shadow: 'hover:shadow-rose-500/20 dark:hover:shadow-rose-950/60',
   },
 }
 
@@ -115,10 +120,12 @@ export const projects: Project[] = [
     period: '2020 – 2023',
     role: 'Tech lead',
     summary:
-      'Mind maps let you branch ideas out from a central topic while the layout keeps itself tidy. Built right into the canvas, they take a team from freeform brainstorming to structured thinking on the same board, with no separate tool to switch to.',
+      'Took Mind Maps from a hackathon prototype to a feature live in production, leading it as tech lead all the way.',
     highlights: [
-      'Came up with the idea for a Mural hackathon and built the prototype.',
-      'Led it as tech lead afterwards, taking it from prototype to production ready.',
+      'Pitched mind maps at a Mural hackathon and built the working prototype.',
+      'Turned the prototype into a roadmap as tech lead: split the work into tasks, estimated it and sequenced the releases.',
+      'Shipped it as a gradual rollout behind a feature flag, with testing at every stage and monitoring before widening each step.',
+      'Kept owning it after launch, maintaining the feature and iterating on it in production.',
     ],
     stack: ['React', 'TypeScript', 'Canvas 2D'],
     accent: 'rose',
