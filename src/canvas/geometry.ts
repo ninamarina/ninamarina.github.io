@@ -14,13 +14,6 @@ export interface Rect {
 
 export const contains = (r: Rect, p: Vec) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h
 
-/** Strictly inside (points on the edge don't count): routes are allowed to run along an obstacle's margin. */
-export const strictlyInside = (r: Rect, p: Vec) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h
-
-export const inflate = (r: Rect, by: number): Rect => ({ x: r.x - by, y: r.y - by, w: r.w + by * 2, h: r.h + by * 2 })
-
-export const center = (r: Rect): Vec => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
-
 export function union(rects: Rect[]): Rect | null {
   if (!rects.length) return null
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity

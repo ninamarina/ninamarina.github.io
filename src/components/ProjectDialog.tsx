@@ -88,7 +88,7 @@ function DialogBody({
       {p.demo && (
         <div className="mt-6">
           {p.demo.kind === 'canvas' ? (
-            <div className="h-[28rem] sm:h-96">
+            <div className="h-[28rem] sm:h-[30rem]">
               <CanvasDemo />
             </div>
           ) : (

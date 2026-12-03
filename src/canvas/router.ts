@@ -1,259 +1,247 @@
-import { inflate, strictlyInside, type Rect, type Vec } from './geometry'
+import type { Rect, Vec } from './geometry'
 
 /**
- * Orthogonal connector router that steers around obstacles.
+ * Orthogonal connector shapes, chosen from a small set of candidates.
  *
- * 1. Every obstacle is inflated by a margin, so lines keep some air around content.
- * 2. A sparse grid is built only from "interesting" coordinates: obstacle edges, the connector's
- *    possible exit points, and the midpoints between them (so lines run down the middle of gaps).
- * 3. Dijkstra searches that grid with a state of (node, heading). Moving costs its length and every
- *    turn adds a penalty, so the cheapest route is short *and* has few bends.
- * 4. All four sides of both shapes are tried in a single search (multi-source, multi-target), which is
- *    what makes the connector "smart": it picks whichever pair of sides gives the best route.
+ * A connector's anchors never move: if it leaves from the east side it always leaves from the east.
+ * Only its *shape* adapts to where the two shapes are relative to each other. This keeps lines stable
+ * while dragging (no jumping between sides) and is cheap enough to run every frame.
+ *
+ * The candidates are written once, for a connector leaving east. Every other case is rotated and/or
+ * mirrored into that quadrant, solved there, and transformed back.
  */
 
-export type Side = 'right' | 'bottom' | 'left' | 'top'
+export type Side = 'east' | 'south' | 'west' | 'north'
 
-// Headings, indexed so that (d + 2) % 4 is the opposite one.
-const DIRS: Vec[] = [
-  { x: 1, y: 0 }, // 0 right
-  { x: 0, y: 1 }, // 1 down
-  { x: -1, y: 0 }, // 2 left
-  { x: 0, y: -1 }, // 3 up
-]
-const SIDES: Side[] = ['right', 'bottom', 'left', 'top']
+// Indexed so that a 90° clockwise turn is i + 1 (screen coordinates, y grows downward).
+const SIDES: Side[] = ['east', 'south', 'west', 'north']
 
-export interface RouteOptions {
-  /** Air kept between lines and shapes. */
-  margin?: number
-  /** Extra cost of a turn, in world units: higher means straighter routes. */
-  bendPenalty?: number
+/** Room between a shape and the first or last bend. */
+export const MARGIN = 24
+
+/** The segment in the middle of a connector, which can slide within a range and snap to others'. */
+export interface MidSegment {
+  /** World axis the segment's position is measured on ('x' for a vertical segment). */
+  axis: 'x' | 'y'
+  value: number
+  min: number
+  max: number
 }
 
 export interface Route {
-  /** Polyline from the source's edge to the target's edge. */
   points: Vec[]
-  fromSide: Side
-  toSide: Side
+  /** Which candidate was used, handy for tests and debugging. */
+  shape: string
+  mid: MidSegment | null
 }
 
-/** Debug data so the demo can draw the grid the router searched. */
-export interface RouteDebug {
-  xs: number[]
-  ys: number[]
-  blocked: Rect[]
+// --- The transform into and out of the "leaves east" quadrant ---
+
+interface Frame {
+  to(p: Vec): Vec
+  from(p: Vec): Vec
 }
 
-function port(r: Rect, side: Side): Vec {
+const rot = (p: Vec): Vec => ({ x: -p.y, y: p.x }) // 90° clockwise: east -> south
+const unrot = (p: Vec): Vec => ({ x: p.y, y: -p.x })
+
+function frameFor(fromSide: Side, toSide: Side): { frame: Frame; toSide: Side } {
+  const k = (4 - SIDES.indexOf(fromSide)) % 4
+  let to = (SIDES.indexOf(toSide) + k) % 4
+  // North and south are mirror images: solve "north" as "south" flipped vertically.
+  const mirror = to === 3
+  if (mirror) to = 1
+  const frame: Frame = {
+    to(p) {
+      for (let i = 0; i < k; i++) p = rot(p)
+      return mirror ? { x: p.x, y: -p.y } : p
+    },
+    from(p) {
+      if (mirror) p = { x: p.x, y: -p.y }
+      for (let i = 0; i < k; i++) p = unrot(p)
+      return p
+    },
+  }
+  return { frame, toSide: SIDES[to] }
+}
+
+function mapRect(r: Rect, f: (p: Vec) => Vec): Rect {
+  const a = f({ x: r.x, y: r.y })
+  const b = f({ x: r.x + r.w, y: r.y + r.h })
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) }
+}
+
+export function anchor(r: Rect, side: Side): Vec {
   switch (side) {
-    case 'right':
+    case 'east':
       return { x: r.x + r.w, y: r.y + r.h / 2 }
-    case 'left':
+    case 'west':
       return { x: r.x, y: r.y + r.h / 2 }
-    case 'top':
+    case 'north':
       return { x: r.x + r.w / 2, y: r.y }
-    case 'bottom':
+    case 'south':
       return { x: r.x + r.w / 2, y: r.y + r.h }
   }
 }
 
-const stub = (r: Rect, side: Side, margin: number): Vec => {
-  const p = port(r, side)
-  const d = DIRS[SIDES.indexOf(side)]
-  return { x: p.x + d.x * margin, y: p.y + d.y * margin }
+// --- Candidates, in the canonical frame: A leaves from its east side ---
+
+interface Canonical {
+  shape: string
+  points: Vec[]
+  mid?: { axis: 'x' | 'y'; value: number; min: number; max: number }
 }
 
-/** Sorted unique values, with the midpoint of every gap added. */
-function axis(values: number[]): number[] {
-  const sorted = [...new Set(values.map((v) => Math.round(v * 100) / 100))].sort((a, b) => a - b)
-  const out: number[] = []
-  for (let i = 0; i < sorted.length; i++) {
-    out.push(sorted[i])
-    if (i < sorted.length - 1) out.push((sorted[i] + sorted[i + 1]) / 2)
-  }
-  return out
-}
+const right = (r: Rect) => r.x + r.w
+const bottom = (r: Rect) => r.y + r.h
 
-/** A minimal binary heap keyed by cost. */
-class Heap {
-  private items: { cost: number; state: number }[] = []
-  get size() {
-    return this.items.length
+/**
+ * East → west. `mid` overrides the middle segment's position (it is clamped to what's valid).
+ *  - "s":      the target is clear to the right; an S with two bends.
+ *  - "step":   the target overlaps on x but there's a vertical gap; four bends through the gap.
+ *  - "loop":   it overlaps on both axes; four bends around both shapes, on the shorter side.
+ */
+function eastToWest(A: Rect, B: Rect, mid?: number): Canonical {
+  const m = MARGIN
+  const P = anchor(A, 'east')
+  const Q = anchor(B, 'west')
+
+  if (Q.x - P.x >= m * 2) {
+    const min = P.x + m, max = Q.x - m
+    const x = clamp(mid ?? (P.x + Q.x) / 2, min, max)
+    return { shape: 's', points: [P, { x, y: P.y }, { x, y: Q.y }, Q], mid: { axis: 'x', value: x, min, max } }
   }
-  push(cost: number, state: number) {
-    const a = this.items
-    a.push({ cost, state })
-    let i = a.length - 1
-    while (i > 0) {
-      const p = (i - 1) >> 1
-      if (a[p].cost <= a[i].cost) break
-      ;[a[p], a[i]] = [a[i], a[p]]
-      i = p
+
+  const below = B.y - bottom(A) >= m * 2
+  const above = A.y - bottom(B) >= m * 2
+  if (below || above) {
+    const min = below ? bottom(A) + m : bottom(B) + m
+    const max = below ? B.y - m : A.y - m
+    const y = clamp(mid ?? (min + max) / 2, min, max)
+    return {
+      shape: 'step',
+      points: [P, { x: P.x + m, y: P.y }, { x: P.x + m, y }, { x: Q.x - m, y }, { x: Q.x - m, y: Q.y }, Q],
+      mid: { axis: 'y', value: y, min, max },
     }
   }
-  pop() {
-    const a = this.items
-    const top = a[0]
-    const last = a.pop()!
-    if (a.length) {
-      a[0] = last
-      let i = 0
-      for (;;) {
-        const l = i * 2 + 1
-        const r = l + 1
-        let m = i
-        if (l < a.length && a[l].cost < a[m].cost) m = l
-        if (r < a.length && a[r].cost < a[m].cost) m = r
-        if (m === i) break
-        ;[a[m], a[i]] = [a[i], a[m]]
-        i = m
-      }
+
+  const R = Math.max(right(A), right(B)) + m
+  const L = Math.min(A.x, B.x) - m
+  const yBelow = Math.max(bottom(A), bottom(B)) + m
+  const yAbove = Math.min(A.y, B.y) - m
+  const y = Math.abs(yBelow - P.y) + Math.abs(yBelow - Q.y) <= Math.abs(yAbove - P.y) + Math.abs(yAbove - Q.y) ? yBelow : yAbove
+  return { shape: 'loop', points: [P, { x: R, y: P.y }, { x: R, y }, { x: L, y }, { x: L, y: Q.y }, Q] }
+}
+
+/**
+ * East → south (entering the target from below, heading up).
+ *  - "elbow":  the target is up and to the right; one bend.
+ *  - "x-step": the target isn't to the right, but there's a gap above the source; three bends.
+ *  - "y-step": the target isn't above, but there's a gap to the right; three bends, under the target.
+ *  - "loop":   neither; three bends around both shapes.
+ */
+function eastToSouth(A: Rect, B: Rect, mid?: number): Canonical {
+  const m = MARGIN
+  const P = anchor(A, 'east')
+  const Q = anchor(B, 'south')
+  const xClear = Q.x >= P.x + m
+  const yClear = P.y >= Q.y + m
+
+  if (xClear && yClear) return { shape: 'elbow', points: [P, { x: Q.x, y: P.y }, Q] }
+
+  if (!xClear && yClear && A.y - bottom(B) >= m * 2) {
+    const min = bottom(B) + m, max = A.y - m
+    const y = clamp(mid ?? (min + max) / 2, min, max)
+    return {
+      shape: 'x-step',
+      points: [P, { x: P.x + m, y: P.y }, { x: P.x + m, y }, { x: Q.x, y }, Q],
+      mid: { axis: 'y', value: y, min, max },
     }
-    return top
+  }
+
+  if (xClear && !yClear && B.x - right(A) >= m * 2) {
+    const min = right(A) + m, max = B.x - m
+    const x = clamp(mid ?? (min + max) / 2, min, max)
+    const y = bottom(B) + m
+    return {
+      shape: 'y-step',
+      points: [P, { x, y: P.y }, { x, y }, { x: Q.x, y }, Q],
+      mid: { axis: 'x', value: x, min, max },
+    }
+  }
+
+  const R = Math.max(right(A), right(B)) + m
+  const y = Math.max(bottom(A), bottom(B)) + m
+  return { shape: 'loop', points: [P, { x: R, y: P.y }, { x: R, y }, { x: Q.x, y }, Q] }
+}
+
+/** East → east: a "C" around whichever shape reaches further right. */
+function eastToEast(A: Rect, B: Rect): Canonical {
+  const P = anchor(A, 'east')
+  const Q = anchor(B, 'east')
+  const x = Math.max(right(A), right(B)) + MARGIN
+  return { shape: 'c', points: [P, { x, y: P.y }, { x, y: Q.y }, Q] }
+}
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+
+/**
+ * Routes a connector between fixed anchors. `midOverride` (a world coordinate on the mid segment's
+ * axis) lets callers snap the middle segment to line up with other connectors.
+ */
+export function route(from: Rect, fromSide: Side, to: Rect, toSide: Side, midOverride?: number): Route {
+  const { frame, toSide: canonicalTo } = frameFor(fromSide, toSide)
+  const A = mapRect(from, frame.to)
+  const B = mapRect(to, frame.to)
+
+  // Express a world override on the canonical axis. The frames have no translation, so a value
+  // maps through as a point with that coordinate on its axis.
+  const probe = (c: Canonical | null) => {
+    if (midOverride === undefined || !c?.mid) return undefined
+    const worldAxis = midAxis(c, frame)
+    const p = frame.to(worldAxis === 'x' ? { x: midOverride, y: 0 } : { x: 0, y: midOverride })
+    return c.mid.axis === 'x' ? p.x : p.y
+  }
+
+  const solve = (mid?: number): Canonical =>
+    canonicalTo === 'west' ? eastToWest(A, B, mid) : canonicalTo === 'south' ? eastToSouth(A, B, mid) : eastToEast(A, B)
+
+  let c = solve()
+  const override = probe(c)
+  if (override !== undefined) c = solve(override)
+
+  return {
+    shape: c.shape,
+    points: simplify(c.points.map(frame.from)),
+    mid: c.mid ? toWorldMid(c, frame) : null,
   }
 }
 
-export function routeOrthogonal(
-  from: Rect,
-  to: Rect,
-  obstacles: Rect[],
-  { margin = 18, bendPenalty = 60 }: RouteOptions = {},
-  debug?: RouteDebug,
-): Route {
-  const blocked = obstacles.map((o) => inflate(o, margin))
-  return search(from, to, blocked, margin, bendPenalty, debug) ?? // usual case
-    search(from, to, [inflate(from, margin), inflate(to, margin)], margin, bendPenalty, debug) ?? // shapes overlap others
-    fallback(from, to)
+function midAxis(c: Canonical, frame: Frame): 'x' | 'y' {
+  const unit = frame.from(c.mid!.axis === 'x' ? { x: 1, y: 0 } : { x: 0, y: 1 })
+  return Math.abs(unit.x) > 0.5 ? 'x' : 'y'
 }
 
-function search(from: Rect, to: Rect, blocked: Rect[], margin: number, bendPenalty: number, debug?: RouteDebug): Route | null {
-  const starts = SIDES.map((s) => stub(from, s, margin))
-  const goals = SIDES.map((s) => stub(to, s, margin))
-
-  const all = [...blocked]
-  const bounds = blocked.concat([from, to].map((r) => inflate(r, margin * 3)))
-  const xs = axis([
-    ...all.flatMap((r) => [r.x, r.x + r.w]),
-    ...starts.map((p) => p.x),
-    ...goals.map((p) => p.x),
-    Math.min(...bounds.map((r) => r.x)),
-    Math.max(...bounds.map((r) => r.x + r.w)),
-  ])
-  const ys = axis([
-    ...all.flatMap((r) => [r.y, r.y + r.h]),
-    ...starts.map((p) => p.y),
-    ...goals.map((p) => p.y),
-    Math.min(...bounds.map((r) => r.y)),
-    Math.max(...bounds.map((r) => r.y + r.h)),
-  ])
-  if (debug) Object.assign(debug, { xs, ys, blocked })
-
-  // Lines that run along an obstacle's margin cost a bit more, so routes prefer the middle of a gap.
-  const edgeX = new Set(blocked.flatMap((r) => [r.x, r.x + r.w].map((v) => Math.round(v * 100) / 100)))
-  const edgeY = new Set(blocked.flatMap((r) => [r.y, r.y + r.h].map((v) => Math.round(v * 100) / 100)))
-
-  const nx = xs.length
-  const ny = ys.length
-  const nodeFree = new Uint8Array(nx * ny)
-  for (let j = 0; j < ny; j++)
-    for (let i = 0; i < nx; i++) nodeFree[j * nx + i] = blocked.some((b) => strictlyInside(b, { x: xs[i], y: ys[j] })) ? 0 : 1
-
-  const index = (p: Vec) => {
-    const i = xs.indexOf(Math.round(p.x * 100) / 100)
-    const j = ys.indexOf(Math.round(p.y * 100) / 100)
-    return i < 0 || j < 0 ? -1 : j * nx + i
+function toWorldMid(c: Canonical, frame: Frame): MidSegment {
+  const axis = midAxis(c, frame)
+  const at = (v: number) => {
+    const p = frame.from(c.mid!.axis === 'x' ? { x: v, y: 0 } : { x: 0, y: v })
+    return axis === 'x' ? p.x : p.y
   }
-
-  // State = node * 4 + heading.
-  const dist = new Float64Array(nx * ny * 4).fill(Infinity)
-  const prev = new Int32Array(nx * ny * 4).fill(-1)
-  const heap = new Heap()
-
-  starts.forEach((p, s) => {
-    const n = index(p)
-    if (n < 0 || !nodeFree[n]) return
-    const state = n * 4 + s // leaving the shape heading out of its side
-    dist[state] = 0
-    heap.push(0, state)
-  })
-
-  // Goal: arrive at a target stub heading into the target. Turning on the stub costs a bend.
-  const goalOf = new Map<number, number>()
-  goals.forEach((p, s) => {
-    const n = index(p)
-    if (n >= 0 && nodeFree[n]) goalOf.set(n, (s + 2) % 4)
-  })
-
-  let best = Infinity
-  let bestState = -1
-  while (heap.size) {
-    const { cost, state } = heap.pop()
-    if (cost > dist[state] || cost >= best) continue
-    const n = state >> 2
-    const d = state & 3
-    const into = goalOf.get(n)
-    if (into !== undefined && d !== (into + 2) % 4) {
-      const total = cost + (d === into ? 0 : bendPenalty)
-      if (total < best) {
-        best = total
-        bestState = state
-      }
-    }
-    const i = n % nx
-    const j = (n / nx) | 0
-    for (let nd = 0; nd < 4; nd++) {
-      if (nd === (d + 2) % 4) continue // no U-turns
-      const ni = i + DIRS[nd].x
-      const nj = j + DIRS[nd].y
-      if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue
-      const m = nj * nx + ni
-      if (!nodeFree[m]) continue
-      // Grid lines include every obstacle edge, so an edge is blocked iff its midpoint is inside one.
-      const mid = { x: (xs[i] + xs[ni]) / 2, y: (ys[j] + ys[nj]) / 2 }
-      if (blocked.some((b) => strictlyInside(b, mid))) continue
-      const len = Math.abs(xs[ni] - xs[i]) + Math.abs(ys[nj] - ys[j])
-      const hugging = DIRS[nd].y === 0 ? edgeY.has(ys[j]) : edgeX.has(xs[i])
-      const c = cost + len * (hugging ? 1.15 : 1) + (nd === d ? 0 : bendPenalty)
-      const ns = m * 4 + nd
-      if (c < dist[ns]) {
-        dist[ns] = c
-        prev[ns] = state
-        heap.push(c, ns)
-      }
-    }
-  }
-  if (bestState < 0) return null
-
-  const states: number[] = []
-  for (let s = bestState; s >= 0; s = prev[s]) states.push(s)
-  states.reverse()
-  const nodes = states.map((s) => s >> 2)
-  // A start state's heading is the side it leaves from; the goal's side is the one whose stub we reached.
-  const fs = SIDES[states[0] & 3]
-  const ts = SIDES[(goalOf.get(nodes[nodes.length - 1])! + 2) % 4]
-
-  const pts: Vec[] = [port(from, fs), ...nodes.map((n) => ({ x: xs[n % nx], y: ys[(n / nx) | 0] })), port(to, ts)]
-  return { points: simplify(pts), fromSide: fs, toSide: ts }
+  const a = at(c.mid!.min), b = at(c.mid!.max)
+  return { axis, value: at(c.mid!.value), min: Math.min(a, b), max: Math.max(a, b) }
 }
 
-/** Drops points that sit in the middle of a straight run. */
+/** Drops repeated points and points in the middle of a straight run. */
 function simplify(pts: Vec[]): Vec[] {
   const out: Vec[] = []
+  const same = (a: number, b: number) => Math.abs(a - b) < 0.01
   for (const p of pts) {
     const a = out[out.length - 2]
     const b = out[out.length - 1]
-    if (b && Math.abs(b.x - p.x) < 0.01 && Math.abs(b.y - p.y) < 0.01) continue
-    if (a && b && ((Math.abs(a.x - b.x) < 0.01 && Math.abs(b.x - p.x) < 0.01) || (Math.abs(a.y - b.y) < 0.01 && Math.abs(b.y - p.y) < 0.01)))
-      out[out.length - 1] = p
+    if (b && same(b.x, p.x) && same(b.y, p.y)) continue
+    if (a && b && ((same(a.x, b.x) && same(b.x, p.x)) || (same(a.y, b.y) && same(b.y, p.y)))) out[out.length - 1] = p
     else out.push(p)
   }
   return out
-}
-
-/** Last resort, when shapes overlap so much nothing fits: a simple elbow. */
-function fallback(from: Rect, to: Rect): Route {
-  const a = port(from, 'right')
-  const b = port(to, 'left')
-  const mx = (a.x + b.x) / 2
-  return { points: simplify([a, { x: mx, y: a.y }, { x: mx, y: b.y }, b]), fromSide: 'right', toSide: 'left' }
 }

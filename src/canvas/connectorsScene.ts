@@ -1,6 +1,6 @@
 import type { DrawEnv, Scene } from './engine'
 import { contains, union, type Rect, type Vec } from './geometry'
-import { routeOrthogonal, type Route, type RouteDebug } from './router'
+import { anchor, route, type Route, type Side } from './router'
 
 export interface Sticky {
   id: string
@@ -11,24 +11,27 @@ export interface Sticky {
 
 export interface Connector {
   from: string
+  fromSide: Side
   to: string
+  toSide: Side
 }
 
 const SELECTION = '#3b82f6'
 const STICKY_TEXT = '#1c1917'
 const CORNER = 10
+/** Middle segments this close (in world units) to another connector's line up with it. */
+const SNAP = 12
 
 /**
- * Stickies joined by smart orthogonal connectors. Every frame each connector is routed again,
- * so dragging a sticky into a line's way makes it step around it.
+ * Stickies joined by smart orthogonal connectors. Anchors are fixed; while dragging, each connector
+ * picks the candidate shape that fits where its two stickies are, and middle segments snap so that
+ * fan-outs and fan-ins share one clean "bus" line.
  */
 export class ConnectorsScene implements Scene<string> {
   stickies: Sticky[]
   connectors: Connector[]
   selected: string | null = null
   dragging: string | null = null
-  /** Draws the grid and padded obstacles the router searched, for the selected sticky's connectors. */
-  showRouting = false
   onChange?: () => void
 
   constructor(stickies: Sticky[], connectors: Connector[]) {
@@ -40,9 +43,52 @@ export class ConnectorsScene implements Scene<string> {
     return this.stickies.find((s) => s.id === id)!
   }
 
-  route(c: Connector, debug?: RouteDebug): Route {
-    const obstacles = this.stickies.map((s) => s.rect)
-    return routeOrthogonal(this.byId(c.from).rect, this.byId(c.to).rect, obstacles, {}, debug)
+  /** Routes every connector, then snaps middle segments together. */
+  routes(): Route[] {
+    const plain = this.connectors.map((c) => route(this.byId(c.from).rect, c.fromSide, this.byId(c.to).rect, c.toSide))
+    const snapped: (number | undefined)[] = plain.map(() => undefined)
+    const fits = (i: number, v: number) => {
+      const m = plain[i].mid
+      return !!m && v >= m.min - 0.01 && v <= m.max + 0.01
+    }
+
+    // Fan-out / fan-in: connectors sharing an anchor share the middle line closest to that anchor,
+    // which turns "one sticky to many" into a single trunk with branches.
+    const share = (end: 'from' | 'to') => {
+      const groups = new Map<string, number[]>()
+      this.connectors.forEach((c, i) => {
+        if (!plain[i].mid || snapped[i] !== undefined) return
+        const key = end === 'from' ? `${c.from}:${c.fromSide}` : `${c.to}:${c.toSide}`
+        groups.set(key, [...(groups.get(key) ?? []), i])
+      })
+      for (const members of groups.values()) {
+        if (members.length < 2) continue
+        const c = this.connectors[members[0]]
+        const a = end === 'from' ? anchor(this.byId(c.from).rect, c.fromSide) : anchor(this.byId(c.to).rect, c.toSide)
+        const axis = plain[members[0]].mid!.axis
+        const same = members.filter((i) => plain[i].mid!.axis === axis)
+        const v = same.map((i) => plain[i].mid!.value).sort((p, q) => Math.abs(p - a[axis]) - Math.abs(q - a[axis]))[0]
+        for (const i of same) if (fits(i, v)) snapped[i] = v
+      }
+    }
+    share('from')
+    share('to')
+
+    // Any other middle segment snaps to a nearby one, so separate connectors line up too.
+    plain.forEach((r, i) => {
+      if (!r.mid || snapped[i] !== undefined) return
+      let best: number | undefined
+      plain.forEach((o, j) => {
+        if (i === j || !o.mid || o.mid.axis !== r.mid!.axis) return
+        const v = snapped[j] ?? o.mid.value
+        if (Math.abs(v - r.mid!.value) <= SNAP && fits(i, v) && (best === undefined || Math.abs(v - r.mid!.value) < Math.abs(best - r.mid!.value))) best = v
+      })
+      if (best !== undefined) snapped[i] = best
+    })
+
+    return this.connectors.map((c, i) =>
+      snapped[i] === undefined ? plain[i] : route(this.byId(c.from).rect, c.fromSide, this.byId(c.to).rect, c.toSide, snapped[i]),
+    )
   }
 
   hitTest(p: Vec) {
@@ -85,21 +131,11 @@ export class ConnectorsScene implements Scene<string> {
 
   draw(ctx: CanvasRenderingContext2D, { zoom, palette }: DrawEnv) {
     const active = this.dragging ?? this.selected
-
-    if (this.showRouting) {
-      // The selected sticky's connectors; otherwise one connector's grid is enough to get the idea.
-      const attached = this.connectors.filter((c) => c.from === active || c.to === active)
-      for (const c of attached.length ? attached : this.connectors.slice(0, 1)) {
-        const debug = {} as RouteDebug
-        this.route(c, debug)
-        drawRoutingGrid(ctx, debug, zoom, palette.dark)
-      }
-    }
-
-    for (const c of this.connectors) {
+    const routes = this.routes()
+    this.connectors.forEach((c, i) => {
       const highlighted = active !== null && (c.from === active || c.to === active)
-      drawConnector(ctx, this.route(c).points, highlighted ? SELECTION : palette.fg, highlighted ? 2.5 : 2)
-    }
+      drawConnector(ctx, routes[i].points, highlighted ? SELECTION : palette.fg, highlighted ? 2.5 : 2)
+    })
 
     for (const s of this.stickies) drawSticky(ctx, s, s.id === this.dragging)
 
@@ -201,65 +237,40 @@ function drawSelection(ctx: CanvasRenderingContext2D, r: Rect, zoom: number) {
   }
 }
 
-function drawRoutingGrid(ctx: CanvasRenderingContext2D, d: RouteDebug, zoom: number, dark: boolean) {
-  if (!d.xs?.length) return
-  const px = 1 / zoom
-  const x1 = d.xs[0], x2 = d.xs[d.xs.length - 1]
-  const y1 = d.ys[0], y2 = d.ys[d.ys.length - 1]
-  ctx.save()
-  ctx.lineWidth = px
-  ctx.strokeStyle = dark ? 'rgba(125, 211, 252, 0.22)' : 'rgba(2, 132, 199, 0.18)'
-  ctx.beginPath()
-  for (const x of d.xs) {
-    ctx.moveTo(x, y1)
-    ctx.lineTo(x, y2)
-  }
-  for (const y of d.ys) {
-    ctx.moveTo(x1, y)
-    ctx.lineTo(x2, y)
-  }
-  ctx.stroke()
-  // The padded areas lines must stay out of.
-  ctx.setLineDash([4 * px, 4 * px])
-  ctx.strokeStyle = dark ? 'rgba(251, 113, 133, 0.6)' : 'rgba(225, 29, 72, 0.5)'
-  ctx.fillStyle = dark ? 'rgba(251, 113, 133, 0.06)' : 'rgba(225, 29, 72, 0.05)'
-  for (const b of d.blocked) {
-    ctx.fillRect(b.x, b.y, b.w, b.h)
-    ctx.strokeRect(b.x, b.y, b.w, b.h)
-  }
-  ctx.restore()
-}
-
 /**
- * The sample board: a tiny product flow, plus a loose sticky to drag into the lines' way.
- * In a portrait viewport (phones) the flow runs top to bottom, a bit tighter, so text stays legible.
+ * The sample board: one goal fanning out to four ideas, which fan back in to a prototype that ships.
+ * It shows off fan-out and fan-in buses and the different shapes as you drag things around.
+ * In a portrait viewport (phones) the whole thing is transposed to run top to bottom.
  */
 export function sampleBoard({ portrait = false } = {}) {
-  const S = 140
-  const step = portrait ? 200 : 260
-  // [column along the flow, offset across it]
-  const layout: [string, string, string, number, number][] = [
-    ['brainstorm', 'Brainstorm', '#fcef87', 0, 110],
-    ['research', 'Talk to users', '#bae6fd', 1, 0],
-    ['sketch', 'Sketch flows', '#fbcfe8', 1, 230],
-    ['prototype', 'Prototype', '#bbf7d0', 2, 110],
-    ['ship', 'Ship it 🚀', '#fed7aa', 3, 110],
-    ['loose', 'Drag me into a line’s way', '#fcef87', 2, 330],
-  ]
-  const stickies: Sticky[] = layout.map(([id, text, color, along, across]) => ({
-    id,
-    text,
-    color,
-    rect: portrait
-      ? { x: id === 'loose' ? 330 : across, y: along * step + (id === 'loose' ? 60 : 0), w: S, h: S }
-      : { x: along * step, y: across, w: S, h: S },
-  }))
+  const S = 130
+  const col = 250
+  const row = 150
+  const stickies: Sticky[] = [
+    { id: 'goal', text: 'Improve onboarding', color: '#b6e88f', col: 0, row: 1.5 },
+    { id: 'users', text: 'Talk to users', color: '#bae6fd', col: 1, row: 0 },
+    { id: 'funnel', text: 'Audit the funnel', color: '#bae6fd', col: 1, row: 1 },
+    { id: 'sketch', text: 'Sketch flows', color: '#fbcfe8', col: 1, row: 2 },
+    { id: 'bench', text: 'Benchmark', color: '#fbcfe8', col: 1, row: 3 },
+    { id: 'proto', text: 'Prototype', color: '#fcef87', col: 2, row: 1.5 },
+    { id: 'ship', text: 'Ship it 🚀', color: '#fed7aa', col: 3, row: 0.4 },
+    { id: 'measure', text: 'Measure', color: '#fed7aa', col: 3, row: 2.6 },
+  ].map(({ id, text, color, col: c, row: r }) => {
+    const along = c * col
+    const across = r * row
+    return { id, text, color, rect: portrait ? { x: across, y: along, w: S, h: S } : { x: along, y: across, w: S, h: S } }
+  })
+
+  const link = (from: string, fromSide: Side, to: string, toSide: Side): Connector => ({ from, fromSide, to, toSide })
   const connectors: Connector[] = [
-    { from: 'brainstorm', to: 'research' },
-    { from: 'brainstorm', to: 'sketch' },
-    { from: 'research', to: 'prototype' },
-    { from: 'sketch', to: 'prototype' },
-    { from: 'prototype', to: 'ship' },
+    ...['users', 'funnel', 'sketch', 'bench'].flatMap((id) => [link('goal', 'east', id, 'west'), link(id, 'east', 'proto', 'west')]),
+    link('proto', 'east', 'ship', 'south'),
+    link('proto', 'east', 'measure', 'north'),
   ]
-  return { stickies, connectors }
+  // Transposing the board swaps east/south and west/north.
+  const swap: Record<Side, Side> = { east: 'south', south: 'east', west: 'north', north: 'west' }
+  return {
+    stickies,
+    connectors: portrait ? connectors.map((c) => ({ ...c, fromSide: swap[c.fromSide], toSide: swap[c.toSide] })) : connectors,
+  }
 }

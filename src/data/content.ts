@@ -102,7 +102,7 @@ export const projects: Project[] = [
     stack: ['React', 'TypeScript', 'Canvas 2D', 'Linear algebra', 'Cucumber.js'],
     accent: 'amber',
     size: 'lg',
-    demo: { kind: 'canvas', label: 'Drag a sticky into a line’s way and watch the connector re-route around it', status: 'live' },
+    demo: { kind: 'canvas', label: 'Drag the stickies around and watch each connector pick its shape', status: 'live' },
     links: [{ label: 'mural.co', href: 'https://www.mural.co' }],
   },
   {
