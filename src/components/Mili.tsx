@@ -137,13 +137,25 @@ const PEEK_THRESHOLD = 24
  * Uses plain pointer events and a CSS transition rather than Motion's drag, which kept the
  * resting offset out of sync with what was painted.
  */
-export function MiliPeek({ revealed, onRevealedChange }: { revealed: boolean; onRevealedChange: (r: boolean) => void }) {
+export function MiliPeek({
+  revealed,
+  onRevealedChange,
+  onUpChange,
+}: {
+  revealed: boolean
+  onRevealedChange: (r: boolean) => void
+  /** Live: whether she is currently above the halfway point (true while shown, false as soon as she's pulled down). */
+  onUpChange: (up: boolean) => void
+}) {
   const reduce = useReducedMotion()
   const [dragOffset, setDragOffset] = useState<number | null>(null)
   const start = useRef({ pointerY: 0, offset: 0 })
 
   const resting = revealed ? PEEK_REVEALED : PEEK_EARS
   const offset = dragOffset ?? resting
+  const isUp = offset <= (PEEK_EARS + PEEK_REVEALED) / 2
+
+  useEffect(() => onUpChange(isUp), [isUp, onUpChange])
 
   const onPointerDown = (e: ReactPointerEvent<HTMLImageElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)

@@ -7,6 +7,7 @@ import { SectionHeading } from './Projects'
 
 export function About() {
   const [miliPeeking, setMiliPeeking] = useState(false)
+  const [miliUp, setMiliUp] = useState(false)
   return (
     <section id="about" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20">
       <SectionHeading eyebrow="About" title="Design-minded engineer, systems thinker" />
@@ -68,7 +69,7 @@ export function About() {
           </div>
           <div className="relative rounded-3xl border border-amber-500/25 bg-surface bg-gradient-to-br from-amber-300/20 to-rose-300/10 dark:border-amber-400/20 dark:from-amber-400/10 dark:to-rose-400/5 p-6">
             {/* Easter egg: Mili's ears poke out above this card. Drag them up, or click the 🐈, to see her. */}
-            <MiliPeek revealed={miliPeeking} onRevealedChange={setMiliPeeking} />
+            <MiliPeek revealed={miliPeeking} onRevealedChange={setMiliPeeking} onUpChange={setMiliUp} />
             <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-amber-700/80 dark:text-amber-200/70">Off the clock</h3>
             <p className="mt-3 text-fg-2">
               🎲 Board game enthusiast ·{' '}
@@ -83,7 +84,7 @@ export function About() {
               </button>{' '}
               cat person · based in {profile.location.split(',')[0]}
             </p>
-            {miliPeeking && <p className="font-hand mt-2 text-xl text-amber-700 dark:text-amber-200">that's Mili! 🐾</p>}
+            {miliUp && <p className="font-hand mt-2 text-xl text-amber-700 dark:text-amber-200">that's Mili! 🐾</p>}
           </div>
         </motion.div>
       </div>
