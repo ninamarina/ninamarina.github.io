@@ -8,6 +8,7 @@ export function CanvasDemo({ variant = 'dialog', onActivate }: { variant?: 'dial
     <DemoShell
       variant={variant}
       onActivate={onActivate}
+      cardZoom={0.25}
       label="Interactive canvas with eight stickies joined by connectors. Drag stickies with a mouse or touch; arrow keys pan, plus and minus zoom, 0 fits everything in view."
       hint={
         variant === 'card'

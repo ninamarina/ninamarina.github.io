@@ -53,6 +53,10 @@ export interface EngineOptions {
   maxZoom?: number
   /** Space kept around content when fitting it in view, in screen pixels. */
   fitPadding?: number
+  /** Extra space kept free at the bottom when fitting (e.g. for a footer over the canvas), in screen pixels. */
+  fitBottomInset?: number
+  /** A fixed zoom to use when fitting, instead of the one that fits everything (content is still centered). */
+  fitZoom?: number
   onZoomChange?: (zoom: number) => void
   /** Any change of zoom or pan (e.g. to keep HTML overlays in place). */
   onViewChange?: () => void
@@ -133,6 +137,8 @@ export class CanvasEngine<Hit = unknown> {
   private readonly minZoom: number
   private readonly maxZoom: number
   private readonly fitPadding: number
+  private readonly fitBottomInset: number
+  private readonly fitZoom?: number
   private readonly onZoomChange?: (zoom: number) => void
   private readonly onViewChange?: () => void
   private lastFrame = 0
@@ -146,7 +152,7 @@ export class CanvasEngine<Hit = unknown> {
   constructor(
     canvas: HTMLCanvasElement,
     scene: Scene<Hit>,
-    { minZoom = 0.06, maxZoom = 4, fitPadding = 40, onZoomChange, onViewChange, wheelZoom = 'scroll', onScrollPassThrough, onTap }: EngineOptions = {},
+    { minZoom = 0.06, maxZoom = 4, fitPadding = 40, fitBottomInset = 0, fitZoom, onZoomChange, onViewChange, wheelZoom = 'scroll', onScrollPassThrough, onTap }: EngineOptions = {},
   ) {
     this.canvas = canvas
     this.scene = scene
@@ -154,6 +160,8 @@ export class CanvasEngine<Hit = unknown> {
     this.minZoom = minZoom
     this.maxZoom = maxZoom
     this.fitPadding = fitPadding
+    this.fitBottomInset = fitBottomInset
+    this.fitZoom = fitZoom
     this.onZoomChange = onZoomChange
     this.onViewChange = onViewChange
     this.wheelZoom = wheelZoom
@@ -282,8 +290,10 @@ export class CanvasEngine<Hit = unknown> {
     const b = this.scene.contentBounds()
     if (!b || !this.size.w || !this.size.h) return
     const pad = this.fitPadding
-    const zoom = clamp(Math.min((this.size.w - pad * 2) / b.w, (this.size.h - pad * 2) / b.h), this.minZoom, 1.25)
-    const offset = { x: this.size.w / 2 - (b.x + b.w / 2) * zoom, y: this.size.h / 2 - (b.y + b.h / 2) * zoom }
+    // Fit into the area above the bottom inset, and center there.
+    const h = this.size.h - this.fitBottomInset
+    const zoom = this.fitZoom ?? clamp(Math.min((this.size.w - pad * 2) / b.w, (h - pad * 2) / b.h), this.minZoom, 1.25)
+    const offset = { x: this.size.w / 2 - (b.x + b.w / 2) * zoom, y: h / 2 - (b.y + b.h / 2) * zoom }
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!animate || reduce) return this.setView(zoom, offset)
 

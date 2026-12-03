@@ -25,6 +25,7 @@ export function DemoShell<S extends DemoScene>({
   label,
   hint,
   createScene,
+  cardZoom,
   onActivate,
   children,
 }: {
@@ -34,6 +35,8 @@ export function DemoShell<S extends DemoScene>({
   /** Short usage line shown in the corner, if any. */
   hint?: string
   createScene: (portrait: boolean) => S
+  /** Card only: the zoom the preview starts at (and Fit returns to), instead of fitting everything. */
+  cardZoom?: number
   /**
    * Card only: a plain click or tap on the canvas calls this (to open the case study). Drags still
    * move things, and a double click still edits, so a click waits a moment to tell the two apart.
@@ -49,6 +52,7 @@ export function DemoShell<S extends DemoScene>({
   const hintTimer = useRef(0)
   const [, refresh] = useReducer((n: number) => n + 1, 0)
   const createRef = useRef(createScene)
+  const cardZoomRef = useRef(cardZoom)
   const activateRef = useRef(onActivate)
   useEffect(() => {
     activateRef.current = onActivate
@@ -77,6 +81,9 @@ export function DemoShell<S extends DemoScene>({
       onZoomChange: setZoom,
       onViewChange: refresh,
       fitPadding: card ? 24 : 40,
+      // Keep the diagram clear of the footer (usage hint and zoom controls).
+      fitBottomInset: 28,
+      fitZoom: card ? cardZoomRef.current : undefined,
       wheelZoom: card ? 'modifier' : 'scroll',
       onScrollPassThrough: () => {
         setScrollHint(true)

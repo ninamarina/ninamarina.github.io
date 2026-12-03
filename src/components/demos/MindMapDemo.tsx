@@ -13,6 +13,7 @@ export function MindMapDemo({ variant = 'dialog', onActivate }: { variant?: 'dia
     <DemoShell
       variant={variant}
       onActivate={onActivate}
+      cardZoom={0.41}
       label="Interactive mind map. Select a node, then press Tab to add a child, Enter to add a sibling, F2 to rename, Delete to remove it, and Escape to deselect. Drag a node onto another to move its branch, or a first-level branch across the root to move it to the other side. Arrow keys pan, plus and minus zoom."
       hint={
         variant === 'card'
