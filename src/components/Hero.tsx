@@ -3,8 +3,7 @@ import { useRef } from 'react'
 import { profile, stats } from '../data/content'
 import { asset } from '../lib/asset'
 
-// Placeholder hero canvas: DOM stickies draggable with Motion.
-// Will be replaced by the Canvas 2D engine.
+// The hero board: DOM notes, a photo and Mili, draggable with Motion.
 const stickies = [
   { text: "Hi! I'm Nina 👋", color: 'bg-amber-200', x: '5%', y: '8%', rotate: -4, size: 'w-[42%]' },
   { text: 'Frontend · Design systems · AI products', color: 'bg-cyan-200', x: '9%', y: '38%', rotate: 2, size: 'w-[42%]' },

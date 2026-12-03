@@ -70,7 +70,7 @@ export const stats = [
   { value: '1', label: 'design system scaled & measured' },
 ]
 
-export type DemoKind = 'canvas' | 'mindmap' | 'kpi' | 'crawler' | 'search' | 'versions'
+export type DemoKind = 'canvas' | 'mindmap' | 'kpi' | 'crawler' | 'search'
 
 /** Demos that run live, on their card and in the case study (the rest show a static preview). */
 export const liveDemoKinds: DemoKind[] = ['canvas', 'mindmap']
@@ -86,7 +86,8 @@ export interface Project {
   highlights: string[]
   stack: string[]
   accent: Accent
-  size: 'lg' | 'md' | 'sm'
+  /** lg: 4 columns × 2 rows, md: 2 × 2, half: 3 × 1 (two fill a row), sm: 2 × 1. */
+  size: 'lg' | 'md' | 'half' | 'sm'
   demo?: { kind: DemoKind; label: string; status: 'live' | 'soon' }
   links?: { label: string; href: string }[]
 }
@@ -149,7 +150,7 @@ export const projects: Project[] = [
     ],
     stack: ['GitHub Actions', 'Google Cloud Storage', 'Cloud Run', 'Node.js', 'AI insights'],
     accent: 'emerald',
-    size: 'md',
+    size: 'lg',
     demo: { kind: 'kpi', label: 'Explore an adoption dashboard with sample data', status: 'soon' },
     links: [{ label: 'Dialtone on GitHub', href: 'https://github.com/dialpad/dialtone' }],
   },
@@ -169,7 +170,7 @@ export const projects: Project[] = [
     ],
     stack: ['Vue 3', 'TypeScript', 'AI agents', 'UX'],
     accent: 'violet',
-    size: 'lg',
+    size: 'md',
     demo: { kind: 'crawler', label: 'Crawl a sample site and choose pages to sync', status: 'soon' },
   },
   {
@@ -207,8 +208,7 @@ export const projects: Project[] = [
     ],
     stack: ['Vue 3', 'TypeScript', 'AI agents'],
     accent: 'violet',
-    size: 'md',
-    demo: { kind: 'versions', label: 'Publish, compare and roll back agent versions', status: 'soon' },
+    size: 'sm',
   },
   {
     id: 'mcp',
@@ -242,7 +242,7 @@ export const projects: Project[] = [
     ],
     stack: ['Vue', 'Accessibility', 'Linting', 'CI/CD'],
     accent: 'emerald',
-    size: 'sm',
+    size: 'half',
     links: [{ label: 'Dialtone on GitHub', href: 'https://github.com/dialpad/dialtone' }],
   },
   {
@@ -260,7 +260,7 @@ export const projects: Project[] = [
     ],
     stack: ['Vue 3', 'Pinia', 'TypeScript'],
     accent: 'sky',
-    size: 'sm',
+    size: 'half',
   },
 ]
 

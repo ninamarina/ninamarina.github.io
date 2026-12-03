@@ -14,8 +14,6 @@ export function DemoPreview({ kind }: { kind: DemoKind }) {
       return <CrawlerPreview />
     case 'search':
       return <SearchPreview />
-    case 'versions':
-      return <VersionsPreview />
   }
 }
 
@@ -191,29 +189,6 @@ function SearchPreview() {
           </li>
         </ul>
       </div>
-    </Frame>
-  )
-}
-
-function VersionsPreview() {
-  const versions = [
-    { v: 'v4', label: 'Draft', note: 'Edited 2 min ago', cls: 'bg-amber-400/10 text-amber-700 dark:text-amber-300' },
-    { v: 'v3', label: 'Published', note: 'Live in routing', cls: 'bg-emerald-400/10 text-emerald-700 dark:text-emerald-300' },
-    { v: 'v2', label: 'Archived', note: 'Added guardrails', cls: 'bg-fg/5 text-muted' },
-  ]
-  return (
-    <Frame>
-      <ol className="absolute inset-0 space-y-3 p-4">
-        {versions.map((x, i) => (
-          <li key={x.v} className="relative flex items-center gap-3 pl-5">
-            <span className={`absolute left-0 size-2.5 rounded-full ${i === 1 ? 'bg-emerald-400' : 'bg-violet-400/60'}`} />
-            {i < versions.length - 1 && <span className="absolute left-[4.5px] top-4 h-6 w-px bg-fg/10" />}
-            <span className="font-mono text-xs text-fg-2">{x.v}</span>
-            <span className={`rounded-full px-2 py-0.5 text-[10px] ${x.cls}`}>{x.label}</span>
-            <span className="ml-auto text-[11px] text-subtle">{x.note}</span>
-          </li>
-        ))}
-      </ol>
     </Frame>
   )
 }

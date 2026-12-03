@@ -6,6 +6,7 @@ import { LiveDemo } from './demos/LiveDemo'
 const sizeClasses: Record<Project['size'], string> = {
   lg: 'md:col-span-4 md:row-span-2',
   md: 'md:col-span-2 md:row-span-2',
+  half: 'md:col-span-3',
   sm: 'md:col-span-2',
 }
 

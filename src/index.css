@@ -75,9 +75,13 @@
 /* The hero board's items rock on hover, but not after a press until the pointer leaves (see
    stopWiggle in Hero.tsx). Their body rocks rather than the item itself: `rotate` on the item
    would apply before the drag offset Motion writes to its `transform`, and so pivot around where
-   the item started instead of its own center. */
-[data-wiggle]:hover:not([data-pressed]) > [data-wiggle-body] {
-  animation: wiggle 0.5s ease-in-out;
+   the item started instead of its own center.
+   Only with a mouse: on touch screens :hover sticks to whatever was last tapped, so it would rock
+   on every drop. */
+@media (hover: hover) and (pointer: fine) {
+  [data-wiggle]:hover:not([data-pressed]) > [data-wiggle-body] {
+    animation: wiggle 0.5s ease-in-out;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
