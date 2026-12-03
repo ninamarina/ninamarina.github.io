@@ -317,17 +317,15 @@ export class CanvasEngine<Hit = unknown> {
     this.render()
   }
 
+  /** Scrolling zooms around the cursor; panning is done by dragging the background. */
   private onWheel(e: WheelEvent) {
     e.preventDefault()
     cancelAnimationFrame(this.tween)
     const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.size.h : 1
-    if (e.ctrlKey || e.metaKey) {
-      // Trackpad pinch arrives as ctrl+wheel; ⌘/Ctrl+wheel zooms with a mouse.
-      this.zoomBy(Math.exp(-e.deltaY * scale * 0.01), this.local(e))
-    } else {
-      this.userMoved = true
-      this.setView(this.zoom, { x: this.offset.x - e.deltaX * scale, y: this.offset.y - e.deltaY * scale })
-    }
+    // A trackpad pinch arrives as ctrl+wheel with small deltas, so it gets a higher sensitivity
+    // than a mouse wheel, whose notches are ~100px each.
+    const sensitivity = e.ctrlKey ? 0.01 : 0.0015
+    this.zoomBy(Math.exp(-e.deltaY * scale * sensitivity), this.local(e))
   }
 
   private onKeyDown(e: KeyboardEvent) {

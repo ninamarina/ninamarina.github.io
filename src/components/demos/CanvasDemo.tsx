@@ -51,7 +51,7 @@ export function CanvasDemo() {
       </div>
 
       <p className="pointer-events-none absolute bottom-3 left-3 hidden max-w-[55%] text-[11px] leading-snug text-subtle sm:block">
-        Drag stickies · drag the background to pan · pinch or ⌘/Ctrl + scroll to zoom
+        Drag stickies · drag the background to pan · scroll or pinch to zoom
       </p>
     </div>
   )
