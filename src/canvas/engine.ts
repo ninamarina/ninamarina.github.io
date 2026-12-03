@@ -42,7 +42,18 @@ export interface EngineOptions {
   onZoomChange?: (zoom: number) => void
 }
 
-const DOT_SPACING = 22
+/**
+ * The background dot grid lives in world space, so dots and gaps scale with the zoom like any other
+ * content. Zoomed far out it would turn into noise, so it fades out and isn't drawn below 40%.
+ */
+const GRID = {
+  spacing: 24,
+  /** Dot diameter in world units (8px on screen at 400%). */
+  dotSize: 2,
+  hiddenBelow: 0.4,
+  /** Fades in between `hiddenBelow` and this zoom instead of popping in. */
+  fullFrom: 0.5,
+}
 
 /**
  * Accelerated wheel zoom. A short scroll or pinch zooms gently for precision; keep going and it
@@ -261,7 +272,8 @@ export class CanvasEngine<Hit = unknown> {
     const v = (name: string) => css.getPropertyValue(name).trim()
     this.palette = {
       surface: v('--surface') || '#fff',
-      dot: v('--dot') || 'rgba(0,0,0,.1)',
+      // A touch stronger than the page's own dot pattern, like a canvas grid.
+      dot: document.documentElement.classList.contains('dark') ? 'rgba(255, 255, 255, 0.16)' : 'rgba(17, 19, 24, 0.22)',
       fg: v('--fg') || '#111',
       muted: v('--muted') || '#666',
       line: v('--line-strong') || 'rgba(0,0,0,.14)',
@@ -293,14 +305,23 @@ export class CanvasEngine<Hit = unknown> {
     ctx.fillStyle = palette.surface
     ctx.fillRect(0, 0, size.w, size.h)
 
-    // Dot grid in screen space; spacing doubles when zoomed out so it never gets noisy.
-    let step = DOT_SPACING * zoom
-    while (step < 14) step *= 2
-    const r = Math.max(0.8, Math.min(1.4, zoom))
-    ctx.fillStyle = palette.dot
-    const ox = ((offset.x % step) + step) % step
-    const oy = ((offset.y % step) + step) % step
-    for (let x = ox; x < size.w; x += step) for (let y = oy; y < size.h; y += step) ctx.fillRect(x - r / 2, y - r / 2, r, r)
+    if (zoom >= GRID.hiddenBelow) {
+      const step = GRID.spacing * zoom
+      const r = (GRID.dotSize * zoom) / 2
+      ctx.globalAlpha = clamp((zoom - GRID.hiddenBelow) / (GRID.fullFrom - GRID.hiddenBelow), 0, 1)
+      ctx.fillStyle = palette.dot
+      // First dot on screen: world multiples of the spacing, shifted by the pan offset.
+      const ox = ((offset.x % step) + step) % step
+      const oy = ((offset.y % step) + step) % step
+      ctx.beginPath()
+      for (let x = ox - step; x < size.w + r; x += step)
+        for (let y = oy - step; y < size.h + r; y += step) {
+          ctx.moveTo(x + r, y)
+          ctx.arc(x, y, r, 0, Math.PI * 2)
+        }
+      ctx.fill()
+      ctx.globalAlpha = 1
+    }
 
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * offset.x, dpr * offset.y)
     this.scene.draw(ctx, { zoom, palette })
