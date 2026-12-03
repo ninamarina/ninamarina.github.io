@@ -1,8 +1,9 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { useState } from 'react'
 import { languages, profile, skills } from '../data/content'
-import { SectionHeading } from './Projects'
 import { asset } from '../lib/asset'
+import { MiliPeek } from './Mili'
+import { SectionHeading } from './Projects'
 
 export function About() {
   const [miliPeeking, setMiliPeeking] = useState(false)
@@ -66,24 +67,8 @@ export function About() {
             </ul>
           </div>
           <div className="relative rounded-3xl border border-amber-500/25 bg-surface bg-gradient-to-br from-amber-300/20 to-rose-300/10 dark:border-amber-400/20 dark:from-amber-400/10 dark:to-rose-400/5 p-6">
-            {/* Easter egg: clicking the cat makes Mili peek over the top edge of this card. */}
-            <div aria-hidden={!miliPeeking} className="pointer-events-none absolute right-5 bottom-full h-40 w-36 overflow-hidden">
-              <AnimatePresence>
-                {miliPeeking && (
-                  <motion.img
-                    src={asset('/images/mili-4.webp')}
-                    alt="Mili peeking over the card"
-                    width={640}
-                    height={621}
-                    initial={{ y: '100%' }}
-                    animate={{ y: '42%' }}
-                    exit={{ y: '100%' }}
-                    transition={{ type: 'spring', damping: 14, stiffness: 160 }}
-                    className="absolute bottom-0 w-full"
-                  />
-                )}
-              </AnimatePresence>
-            </div>
+            {/* Easter egg: Mili's ears poke out above this card. Drag them up, or click the 🐈, to see her. */}
+            <MiliPeek revealed={miliPeeking} onRevealedChange={setMiliPeeking} />
             <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-amber-700/80 dark:text-amber-200/70">Off the clock</h3>
             <p className="mt-3 text-fg-2">
               🎲 Board game enthusiast ·{' '}

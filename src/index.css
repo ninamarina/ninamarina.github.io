@@ -96,8 +96,18 @@ body {
   animation: dash 1.2s linear infinite;
 }
 
+/* Mili's ears twitch now and then (the image's resting offset is 0, so this only nudges it). */
+@keyframes ear-twitch {
+  0%, 88%, 100% { translate: 0 0; }
+  92% { translate: 0 -7px; }
+  96% { translate: 0 -2px; }
+}
+.animate-ear-twitch {
+  animation: ear-twitch 4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   body { transition: none; }
-  .animate-dash, .animate-pulse { animation: none; }
+  .animate-dash, .animate-pulse, .animate-ear-twitch { animation: none; }
 }

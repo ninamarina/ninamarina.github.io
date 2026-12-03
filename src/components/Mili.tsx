@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { asset } from '../lib/asset'
 
 // Everything about Mili, the cat. Easter eggs only — nothing here is linked from the main navigation.
@@ -119,5 +119,73 @@ export function MiliWalk({ active, onDone }: { active: boolean; onDone: () => vo
         </motion.div>
       )}
     </AnimatePresence>
+  )
+}
+
+// Peek geometry, in px, for a 144px-wide image (≈140px tall) inside a 160px-tall clipping box
+// whose bottom edge sits on the top edge of the card. The image rests low enough that only the
+// ear tips show; pulling it up (negative offset) reveals her.
+const PEEK_REST_TOP = 132 // 160 - 132 = 28px of ears visible
+const PEEK_EARS = 0
+const PEEK_REVEALED = -72 // head and shoulders show
+const PEEK_MAX = PEEK_REVEALED - 10
+const PEEK_THRESHOLD = 24
+
+/**
+ * Mili's ears poke out above a card. Drag them up (or use the 🐈 button) to reveal her;
+ * drag her back down to hide. Renders inside a `relative` card.
+ * Uses plain pointer events and a CSS transition rather than Motion's drag, which kept the
+ * resting offset out of sync with what was painted.
+ */
+export function MiliPeek({ revealed, onRevealedChange }: { revealed: boolean; onRevealedChange: (r: boolean) => void }) {
+  const reduce = useReducedMotion()
+  const [dragOffset, setDragOffset] = useState<number | null>(null)
+  const start = useRef({ pointerY: 0, offset: 0 })
+
+  const resting = revealed ? PEEK_REVEALED : PEEK_EARS
+  const offset = dragOffset ?? resting
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLImageElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    start.current = { pointerY: e.clientY, offset: resting }
+    setDragOffset(resting)
+  }
+  const onPointerMove = (e: ReactPointerEvent<HTMLImageElement>) => {
+    if (dragOffset === null) return
+    const next = start.current.offset + (e.clientY - start.current.pointerY)
+    setDragOffset(Math.min(PEEK_EARS, Math.max(PEEK_MAX, next)))
+  }
+  const onPointerUp = (e: ReactPointerEvent<HTMLImageElement>) => {
+    if (dragOffset === null) return
+    const moved = e.clientY - start.current.pointerY
+    setDragOffset(null)
+    if (!revealed && moved < -PEEK_THRESHOLD) onRevealedChange(true)
+    else if (revealed && moved > PEEK_THRESHOLD) onRevealedChange(false)
+  }
+
+  const dragging = dragOffset !== null
+  return (
+    <div className="pointer-events-none absolute right-5 bottom-full h-40 w-36 overflow-hidden">
+      <img
+        src={asset('/images/mili-4.webp')}
+        alt={revealed ? 'Mili the cat, peeking over the card' : 'Two cat ears poking out over the card'}
+        title={revealed ? undefined : 'psst… pull me up'}
+        width={640}
+        height={621}
+        draggable={false}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        style={{
+          top: PEEK_REST_TOP,
+          transform: `translateY(${offset}px)`,
+          transition: dragging || reduce ? 'none' : 'transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+        }}
+        className={`pointer-events-auto absolute left-0 w-full touch-none select-none ${
+          dragging ? 'cursor-grabbing' : 'cursor-grab'
+        } ${!revealed && !dragging && !reduce ? 'animate-ear-twitch' : ''}`}
+      />
+    </div>
   )
 }
