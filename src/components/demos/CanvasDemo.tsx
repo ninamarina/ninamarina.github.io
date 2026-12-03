@@ -36,13 +36,13 @@ export function CanvasDemo() {
       />
 
       <div className="absolute right-3 bottom-3 flex items-center gap-0.5 rounded-lg border border-line-strong bg-surface/90 p-0.5 font-mono text-xs backdrop-blur">
-        <button type="button" className={btn} onClick={() => engineRef.current?.zoomBy(1 / 1.2)} aria-label="Zoom out">
+        <button type="button" className={btn} onClick={() => engineRef.current?.zoomSmoothly(1 / 1.2)} aria-label="Zoom out">
           −
         </button>
         <span className="w-11 text-center text-muted tabular-nums" aria-live="polite">
           {Math.round(zoom * 100)}%
         </span>
-        <button type="button" className={btn} onClick={() => engineRef.current?.zoomBy(1.2)} aria-label="Zoom in">
+        <button type="button" className={btn} onClick={() => engineRef.current?.zoomSmoothly(1.2)} aria-label="Zoom in">
           +
         </button>
         <button type="button" className={btn} onClick={() => engineRef.current?.zoomToFit()} aria-label="Fit everything in view">

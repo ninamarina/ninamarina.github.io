@@ -42,6 +42,27 @@ export interface EngineOptions {
 
 const DOT_SPACING = 22
 
+/**
+ * Accelerated wheel zoom. A short scroll or pinch zooms gently for precision; keep going and it
+ * speeds up exponentially, so one continuous gesture can go from the whole board to a single sticky.
+ */
+const WHEEL_ZOOM = {
+  /** Zoom per pixel of scroll, in log space (a mouse notch is ~100px; a trackpad pinch sends small deltas). */
+  mouseSensitivity: 0.0015,
+  pinchSensitivity: 0.01,
+  /** Events closer together than this belong to the same gesture. */
+  gestureGapMs: 120,
+  /** How much (unaccelerated) zoom it takes for the speed to grow by e (~2.7×). */
+  ramp: 1,
+  /** Top speed, as a multiple of the base speed. */
+  maxBoost: 4,
+  /**
+   * Scrolling sets a target zoom; the camera eases toward it, closing ~63% of the remaining
+   * distance every this many ms, so even a single wheel notch is a visible, smooth transition.
+   */
+  easeMs: 90,
+}
+
 export class CanvasEngine<Hit = unknown> {
   private ctx: CanvasRenderingContext2D
   /** screen = world * zoom + offset (in CSS pixels). */
@@ -56,6 +77,10 @@ export class CanvasEngine<Hit = unknown> {
   /** Until the user pans or zooms, resizing keeps everything fitted in view. */
   private userMoved = false
   private pointers = new Map<number, Vec>()
+  /** The wheel gesture in progress: how far it has zoomed (unaccelerated, log space) and when it last moved. */
+  private wheel = { travelled: 0, last: 0, direction: 0 }
+  /** Smooth zoom in progress: where it's heading, around which screen point, and its frame handle. */
+  private smooth = { target: 0, at: { x: 0, y: 0 } as Vec, frame: 0, last: 0 }
   private gesture:
     | { kind: 'pan'; last: Vec; moved: number }
     | { kind: 'drag'; hit: Hit; last: Vec }
@@ -73,7 +98,7 @@ export class CanvasEngine<Hit = unknown> {
   constructor(
     canvas: HTMLCanvasElement,
     scene: Scene<Hit>,
-    { minZoom = 0.06, maxZoom = 3, fitPadding = 40, onZoomChange }: EngineOptions = {},
+    { minZoom = 0.06, maxZoom = 4, fitPadding = 40, onZoomChange }: EngineOptions = {},
   ) {
     this.canvas = canvas
     this.scene = scene
@@ -109,6 +134,7 @@ export class CanvasEngine<Hit = unknown> {
   destroy() {
     cancelAnimationFrame(this.frame)
     cancelAnimationFrame(this.tween)
+    this.stopSmoothZoom()
     this.cleanup.forEach((f) => f())
   }
 
@@ -125,11 +151,48 @@ export class CanvasEngine<Hit = unknown> {
     return this.zoom
   }
 
+  /** Zooms right away (used by touch pinch, which must follow the fingers exactly). */
   zoomBy(factor: number, around?: Vec) {
     this.userMoved = true
-    const at = around ?? { x: this.size.w / 2, y: this.size.h / 2 }
-    const next = clamp(this.zoom * factor, this.minZoom, this.maxZoom)
-    // Keep the world point under `at` fixed while zooming.
+    this.zoomAround(clamp(this.zoom * factor, this.minZoom, this.maxZoom), around ?? this.center())
+  }
+
+  /**
+   * Zooms with an eased transition (wheel, buttons, keyboard). Calls that arrive mid-transition
+   * build on the target rather than the current zoom, so fast scrolling never loses ground.
+   */
+  zoomSmoothly(factor: number, around?: Vec) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return this.zoomBy(factor, around)
+    this.userMoved = true
+    const s = this.smooth
+    const from = s.frame ? s.target : this.zoom
+    s.target = clamp(from * factor, this.minZoom, this.maxZoom)
+    s.at = around ?? this.center()
+    if (s.frame) return
+    s.last = performance.now()
+    const step = (now: number) => {
+      // Frame-rate independent easing, done in log space so it feels the same at 6% and at 400%.
+      const t = 1 - Math.exp(-(now - s.last) / WHEEL_ZOOM.easeMs)
+      s.last = now
+      const remaining = Math.log(s.target) - Math.log(this.zoom)
+      const done = Math.abs(remaining) < 0.002
+      this.zoomAround(done ? s.target : this.zoom * Math.exp(remaining * t), s.at)
+      s.frame = done ? 0 : requestAnimationFrame(step)
+    }
+    s.frame = requestAnimationFrame(step)
+  }
+
+  private stopSmoothZoom() {
+    cancelAnimationFrame(this.smooth.frame)
+    this.smooth.frame = 0
+  }
+
+  private center(): Vec {
+    return { x: this.size.w / 2, y: this.size.h / 2 }
+  }
+
+  /** Sets the zoom, keeping the world point under the screen point `at` fixed. */
+  private zoomAround(next: number, at: Vec) {
     const world = this.toWorld(at)
     this.setView(next, { x: at.x - world.x * next, y: at.y - world.y * next })
   }
@@ -137,6 +200,7 @@ export class CanvasEngine<Hit = unknown> {
   /** Centers the content; animated unless the user prefers reduced motion. */
   zoomToFit(animate = true) {
     if (animate) this.userMoved = false
+    this.stopSmoothZoom()
     const b = this.scene.contentBounds()
     if (!b || !this.size.w || !this.size.h) return
     const pad = this.fitPadding
@@ -244,6 +308,7 @@ export class CanvasEngine<Hit = unknown> {
     this.canvas.focus({ preventScroll: true })
     this.canvas.setPointerCapture(e.pointerId)
     cancelAnimationFrame(this.tween)
+    this.stopSmoothZoom()
     const p = this.local(e)
     this.pointers.set(e.pointerId, p)
 
@@ -322,10 +387,23 @@ export class CanvasEngine<Hit = unknown> {
     e.preventDefault()
     cancelAnimationFrame(this.tween)
     const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.size.h : 1
-    // A trackpad pinch arrives as ctrl+wheel with small deltas, so it gets a higher sensitivity
-    // than a mouse wheel, whose notches are ~100px each.
-    const sensitivity = e.ctrlKey ? 0.01 : 0.0015
-    this.zoomBy(Math.exp(-e.deltaY * scale * sensitivity), this.local(e))
+    // A trackpad pinch arrives as ctrl+wheel with small deltas, so it gets a higher sensitivity.
+    const sensitivity = e.ctrlKey ? WHEEL_ZOOM.pinchSensitivity : WHEEL_ZOOM.mouseSensitivity
+    const step = -e.deltaY * scale * sensitivity // zoom change in log space, before acceleration
+    if (!step) return
+
+    // A pause or a change of direction starts a new gesture, back at the base speed.
+    const now = performance.now()
+    const direction = Math.sign(step)
+    const w = this.wheel
+    if (now - w.last > WHEEL_ZOOM.gestureGapMs || direction !== w.direction) w.travelled = 0
+    w.last = now
+    w.direction = direction
+
+    // The speed grows exponentially with how far this gesture has already zoomed, up to a cap.
+    const boost = Math.min(WHEEL_ZOOM.maxBoost, Math.exp(w.travelled / WHEEL_ZOOM.ramp))
+    w.travelled += Math.abs(step)
+    this.zoomSmoothly(Math.exp(step * boost), this.local(e))
   }
 
   private onKeyDown(e: KeyboardEvent) {
@@ -338,9 +416,9 @@ export class CanvasEngine<Hit = unknown> {
       ArrowRight: () => pan(-60, 0),
       ArrowUp: () => pan(0, 60),
       ArrowDown: () => pan(0, -60),
-      '+': () => this.zoomBy(1.2),
-      '=': () => this.zoomBy(1.2),
-      '-': () => this.zoomBy(1 / 1.2),
+      '+': () => this.zoomSmoothly(1.2),
+      '=': () => this.zoomSmoothly(1.2),
+      '-': () => this.zoomSmoothly(1 / 1.2),
       '0': () => this.zoomToFit(),
     }
     const run = keys[e.key]
