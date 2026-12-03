@@ -26,6 +26,11 @@ export interface Scene<Hit = unknown> {
   onDragStart?(hit: Hit, p: Vec): void
   onDragMove?(hit: Hit, p: Vec, delta: Vec): void
   onDragEnd?(hit: Hit): void
+  /**
+   * A press that turned out to be a tap, when the host handles taps itself (`onTap`): undo whatever
+   * `onDragStart` did. Falls back to `onDragEnd`.
+   */
+  onDragCancel?(hit: Hit): void
   /** A click or tap on empty canvas. */
   onBackgroundClick?(): void
   /** What the pointer is over while no button is pressed (null when over nothing or outside). */
@@ -59,6 +64,11 @@ export interface EngineOptions {
   wheelZoom?: 'scroll' | 'modifier'
   /** Called when a plain scroll was left to the page in 'modifier' mode (to show a hint). */
   onScrollPassThrough?: () => void
+  /**
+   * Takes over plain clicks and taps (no drag) anywhere on the canvas, instead of the scene
+   * selecting or pressing things. Drags, pans and double clicks still go to the scene.
+   */
+  onTap?: () => void
 }
 
 /**
@@ -115,7 +125,7 @@ export class CanvasEngine<Hit = unknown> {
   private smooth = { target: 0, at: { x: 0, y: 0 } as Vec, frame: 0, last: 0 }
   private gesture:
     | { kind: 'pan'; last: Vec; moved: number }
-    | { kind: 'drag'; hit: Hit; last: Vec }
+    | { kind: 'drag'; hit: Hit; last: Vec; moved: number }
     | { kind: 'pinch'; dist: number; mid: Vec }
     | null = null
   private cleanup: (() => void)[] = []
@@ -128,6 +138,7 @@ export class CanvasEngine<Hit = unknown> {
   private lastFrame = 0
   private readonly wheelZoom: 'scroll' | 'modifier'
   private readonly onScrollPassThrough?: () => void
+  private readonly onTap?: () => void
 
   private canvas: HTMLCanvasElement
   private scene: Scene<Hit>
@@ -135,7 +146,7 @@ export class CanvasEngine<Hit = unknown> {
   constructor(
     canvas: HTMLCanvasElement,
     scene: Scene<Hit>,
-    { minZoom = 0.06, maxZoom = 4, fitPadding = 40, onZoomChange, onViewChange, wheelZoom = 'scroll', onScrollPassThrough }: EngineOptions = {},
+    { minZoom = 0.06, maxZoom = 4, fitPadding = 40, onZoomChange, onViewChange, wheelZoom = 'scroll', onScrollPassThrough, onTap }: EngineOptions = {},
   ) {
     this.canvas = canvas
     this.scene = scene
@@ -147,6 +158,7 @@ export class CanvasEngine<Hit = unknown> {
     this.onViewChange = onViewChange
     this.wheelZoom = wheelZoom
     this.onScrollPassThrough = onScrollPassThrough
+    this.onTap = onTap
     this.readPalette()
 
     const ro = new ResizeObserver(() => this.resize())
@@ -407,7 +419,7 @@ export class CanvasEngine<Hit = unknown> {
     const world = this.toWorld(p)
     const hit = this.scene.hitTest(world, this.zoom)
     if (hit !== null) {
-      this.gesture = { kind: 'drag', hit, last: world }
+      this.gesture = { kind: 'drag', hit, last: world, moved: 0 }
       this.scene.onDragStart?.(hit, world)
       this.canvas.style.cursor = 'grabbing'
     } else {
@@ -443,6 +455,7 @@ export class CanvasEngine<Hit = unknown> {
       g.last = p
     } else {
       const world = this.toWorld(p)
+      g.moved += (Math.abs(world.x - g.last.x) + Math.abs(world.y - g.last.y)) * this.zoom
       this.scene.onDragMove?.(g.hit, world, { x: world.x - g.last.x, y: world.y - g.last.y })
       g.last = world
       this.render()
@@ -452,8 +465,14 @@ export class CanvasEngine<Hit = unknown> {
   private onPointerUp(e: PointerEvent) {
     if (!this.pointers.delete(e.pointerId)) return
     const g = this.gesture
-    if (g?.kind === 'drag') this.scene.onDragEnd?.(g.hit)
-    if (g?.kind === 'pan' && g.moved < 4) this.scene.onBackgroundClick?.()
+    const tap = (g?.kind === 'drag' || g?.kind === 'pan') && g.moved < 4 && e.type === 'pointerup'
+    if (tap && this.onTap) {
+      if (g.kind === 'drag') (this.scene.onDragCancel ?? this.scene.onDragEnd)?.call(this.scene, g.hit)
+      this.onTap()
+    } else {
+      if (g?.kind === 'drag') this.scene.onDragEnd?.(g.hit)
+      if (g?.kind === 'pan' && g.moved < 4) this.scene.onBackgroundClick?.()
+    }
     // Lifting one finger of a pinch ends the gesture; the other finger doesn't start a pan.
     this.gesture = null
     if (!this.pointers.size && e.type === 'pointerup') this.hover(this.local(e))

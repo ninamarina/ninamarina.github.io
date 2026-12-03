@@ -2,21 +2,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CanvasEngine } from '../../canvas/engine'
 import { MindMapScene, sampleMindMap } from '../../canvas/mindMapScene'
 import type { Orientation } from '../../canvas/mindMapLayout'
-import { isMac } from '../../lib/platform'
 import { DemoShell } from './DemoShell'
 
 /** Interactive mind map: add, edit, collapse, delete and move branches, and watch it re-layout. */
-export function MindMapDemo({ variant = 'dialog' }: { variant?: 'dialog' | 'card' }) {
+export function MindMapDemo({ variant = 'dialog', onActivate }: { variant?: 'dialog' | 'card'; onActivate?: () => void }) {
   const [editing, setEditing] = useState<string | null>(null)
   const setEditingRef = useRef(setEditing)
 
   return (
     <DemoShell
       variant={variant}
+      onActivate={onActivate}
       label="Interactive mind map. Select a node, then press Tab to add a child, Enter to add a sibling, F2 to rename, Delete to remove it, and Escape to deselect. Drag a node onto another to move its branch, or a first-level branch across the root to move it to the other side. Arrow keys pan, plus and minus zoom."
       hint={
         variant === 'card'
-          ? `Click a node · Tab adds a child · ${isMac ? '⌘' : 'Ctrl'} + scroll to zoom`
+          ? 'Drag a branch across the root · double-click to rename · scroll to zoom'
           : 'Select a node · Tab adds a child · Enter a sibling · double-click to rename · drag a branch onto a node, or across the root'
       }
       createScene={() => {

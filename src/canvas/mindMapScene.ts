@@ -59,6 +59,8 @@ export class MindMapScene implements Scene<MindHit> {
     side: 1 | -1
     /** Where the branch's nodes sit in the layout, to mirror them from when it crosses over. */
     base: Map<string, Vec>
+    /** What was selected before the press, to restore if it turns out to be a tap (`onDragCancel`). */
+    wasSelected: string | null
   } | null = null
   private zoom = 1
   private measureCtx = document.createElement('canvas').getContext('2d')!
@@ -357,11 +359,12 @@ export class MindMapScene implements Scene<MindHit> {
 
   onDragStart(hit: MindHit) {
     if (hit.kind !== 'node') return
+    const wasSelected = this.selected
     this.selected = hit.id
     const base = new Map<string, Vec>()
     for (const [id, p] of this.target) if (this.isInSubtree(id, hit.id)) base.set(id, { ...p })
     const side = this.branch(hit.id)?.side ?? 1
-    this.drag = { id: hit.id, offset: { x: 0, y: 0 }, moved: 0, dropTarget: null, side, base }
+    this.drag = { id: hit.id, offset: { x: 0, y: 0 }, moved: 0, dropTarget: null, side, base, wasSelected }
     this.onChange?.()
   }
 
@@ -444,6 +447,12 @@ export class MindMapScene implements Scene<MindHit> {
     // A branch of the root, dropped on the root or on empty canvas, takes the side it was dropped on.
     if (n.parent === this.rootId && (!g.dropTarget || g.dropTarget === this.rootId)) this.placeAroundRoot(g.id)
     this.relayout()
+  }
+
+  onDragCancel() {
+    if (this.drag) this.selected = this.drag.wasSelected
+    this.drag = null
+    this.onChange?.()
   }
 
   onDoubleClick(hit: MindHit) {

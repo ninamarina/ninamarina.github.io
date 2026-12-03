@@ -44,7 +44,8 @@ function ProjectCard({ project: p, index, onOpen }: { project: Project; index: n
         className={`pointer-events-none absolute -top-24 -right-24 size-64 rounded-full bg-gradient-to-br ${a.glow} to-transparent opacity-60 blur-2xl transition-opacity group-hover:opacity-100`}
       />
       {/* The whole card opens the case study: this button sits underneath everything, and the content
-          lets clicks through to it — except a live demo, which keeps its own clicks and drags. */}
+          lets clicks through to it. A live demo keeps its drags (and double clicks) and hands plain
+          clicks back via onActivate. */}
       <button
         type="button"
         onClick={() => onOpen(p.id)}
@@ -67,7 +68,7 @@ function ProjectCard({ project: p, index, onOpen }: { project: Project; index: n
 
       {showPreview && p.demo && (
         <div className={`pointer-events-none relative mt-5 flex-1 ${live ? 'min-h-80' : ''}`}>
-          {live ? <LiveDemo kind={p.demo.kind} variant="card" /> : <DemoPreview kind={p.demo.kind} />}
+          {live ? <LiveDemo kind={p.demo.kind} variant="card" onActivate={() => onOpen(p.id)} /> : <DemoPreview kind={p.demo.kind} />}
         </div>
       )}
 

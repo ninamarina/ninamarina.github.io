@@ -1,4 +1,5 @@
 import type { ThemePreference } from '../hooks/useTheme'
+import { isMac } from '../lib/platform'
 import { ThemeToggle } from './ThemeToggle'
 
 export function Nav({
@@ -10,7 +11,6 @@ export function Nav({
   theme: ThemePreference
   onThemeChange: (t: ThemePreference) => void
 }) {
-  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
   return (
     <header className="fixed inset-x-0 top-0 z-40 border-b border-line bg-bg/70 backdrop-blur-xl">
       <nav className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-5" aria-label="Main">
