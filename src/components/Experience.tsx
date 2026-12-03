@@ -6,7 +6,7 @@ export function Experience() {
   return (
     <section id="experience" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20">
       <SectionHeading eyebrow="Experience" title="From infinite canvases to AI agents" />
-      <ol className="relative mt-12 ml-3 border-l border-white/10">
+      <ol className="relative mt-12 ml-3 border-l border-line-strong">
         {experience.map((e, i) => {
           const a = accents[e.accent]
           return (
@@ -18,19 +18,19 @@ export function Experience() {
               transition={{ duration: 0.5, delay: i * 0.05 }}
               className="relative pb-12 pl-8 last:pb-0"
             >
-              <span className={`absolute -left-[7px] top-1.5 size-3.5 rounded-full ring-4 ring-ink-950 ${a.dot}`} />
+              <span className={`absolute -left-[7px] top-1.5 size-3.5 rounded-full ring-4 ring-bg ${a.dot}`} />
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h3 className="text-xl font-bold text-white">{e.company}</h3>
+                <h3 className="text-xl font-bold text-fg">{e.company}</h3>
                 <span className={`text-sm ${a.text}`}>{e.role}</span>
-                <span className="font-mono text-xs text-zinc-500 md:ml-auto">{e.period}</span>
+                <span className="font-mono text-xs text-subtle md:ml-auto">{e.period}</span>
               </div>
-              <p className="mt-2 max-w-3xl leading-relaxed text-zinc-400">{e.description}</p>
+              <p className="mt-2 max-w-3xl leading-relaxed text-muted">{e.description}</p>
               {e.teams && (
                 <ul className="mt-4 flex flex-wrap gap-2">
                   {e.teams.map((t) => (
-                    <li key={t.name} className="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2 text-sm">
-                      <span className="text-zinc-200">{t.name}</span>
-                      <span className="ml-2 font-mono text-xs text-zinc-500">{t.period}</span>
+                    <li key={t.name} className="rounded-xl border border-line bg-fg/[0.02] px-3 py-2 text-sm">
+                      <span className="text-fg-2">{t.name}</span>
+                      <span className="ml-2 font-mono text-xs text-subtle">{t.period}</span>
                     </li>
                   ))}
                 </ul>

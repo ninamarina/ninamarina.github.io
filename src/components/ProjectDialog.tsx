@@ -24,7 +24,7 @@ export function ProjectDialog({ project, onClose }: { project: Project | null; o
     <AnimatePresence>
       {project && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 dark:bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -39,7 +39,7 @@ export function ProjectDialog({ project, onClose }: { project: Project | null; o
             exit={{ opacity: 0, y: 40, scale: 0.98 }}
             transition={{ type: 'spring', damping: 28, stiffness: 300 }}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl sm:p-8"
+            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border border-line-strong bg-surface p-6 shadow-2xl sm:rounded-3xl sm:p-8"
           >
             <DialogBody project={project} closeRef={closeRef} onClose={onClose} />
           </motion.div>
@@ -63,11 +63,11 @@ function DialogBody({
     <>
       <div className="flex items-start gap-4">
         <div>
-          <p className="flex flex-wrap items-center gap-2 text-sm text-zinc-400">
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
             <span className={`size-1.5 rounded-full ${a.dot}`} />
-            <span className="font-medium text-zinc-200">{p.company}</span>· {p.team} · {p.period}
+            <span className="font-medium text-fg-2">{p.company}</span>· {p.team} · {p.period}
           </p>
-          <h2 id="project-title" className="mt-2 text-2xl font-bold text-white sm:text-3xl">
+          <h2 id="project-title" className="mt-2 text-2xl font-bold text-fg sm:text-3xl">
             {p.title}
           </h2>
         </div>
@@ -76,23 +76,23 @@ function DialogBody({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="ml-auto grid size-9 shrink-0 place-items-center rounded-full border border-white/10 text-zinc-400 transition hover:text-white"
+          className="ml-auto grid size-9 shrink-0 place-items-center rounded-full border border-line-strong text-muted transition hover:text-fg"
         >
           ✕
         </button>
       </div>
 
-      <p className="mt-4 leading-relaxed text-zinc-300">{p.summary}</p>
+      <p className="mt-4 leading-relaxed text-fg-2">{p.summary}</p>
 
       {p.demo && (
         <div className="mt-6">
           <div className="h-60">
             <DemoPreview kind={p.demo.kind} />
           </div>
-          <p className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
+          <p className="mt-2 flex items-center gap-2 text-xs text-subtle">
             <span
               className={`rounded-full px-2 py-0.5 ${
-                p.demo.status === 'live' ? 'bg-emerald-400/10 text-emerald-300' : 'bg-white/5 text-zinc-400'
+                p.demo.status === 'live' ? 'bg-emerald-400/10 text-emerald-700 dark:text-emerald-300' : 'bg-fg/5 text-muted'
               }`}
             >
               {p.demo.status === 'live' ? 'Live demo' : 'Interactive demo coming soon'}
@@ -102,17 +102,17 @@ function DialogBody({
         </div>
       )}
 
-      <h3 className="mt-8 font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">What I did</h3>
+      <h3 className="mt-8 font-mono text-xs uppercase tracking-[0.2em] text-subtle">What I did</h3>
       <ul className="mt-3 space-y-2.5">
         {p.highlights.map((h) => (
-          <li key={h} className="flex gap-3 text-zinc-300">
+          <li key={h} className="flex gap-3 text-fg-2">
             <span className={`mt-2 size-1.5 shrink-0 rounded-full ${a.dot}`} />
             <span className="leading-relaxed">{h}</span>
           </li>
         ))}
       </ul>
 
-      <h3 className="mt-8 font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">Stack</h3>
+      <h3 className="mt-8 font-mono text-xs uppercase tracking-[0.2em] text-subtle">Stack</h3>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {p.stack.map((s) => (
           <span key={s} className={`rounded-full px-2.5 py-0.5 text-xs ring-1 ${a.chip}`}>
@@ -129,7 +129,7 @@ function DialogBody({
               href={l.href}
               target="_blank"
               rel="noreferrer"
-              className="rounded-xl border border-white/10 px-4 py-2 text-sm text-white transition hover:border-white/30"
+              className="rounded-xl border border-line-strong px-4 py-2 text-sm text-fg transition hover:border-fg/30"
             >
               {l.label} ↗
             </a>

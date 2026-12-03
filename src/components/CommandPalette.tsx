@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { profile, projects } from '../data/content'
+import type { ThemePreference } from '../hooks/useTheme'
 
 interface Command {
   id: string
   label: string
-  group: 'Navigate' | 'Projects' | 'Links' | 'Secret'
+  group: 'Navigate' | 'Projects' | 'Links' | 'Theme' | 'Secret'
   hint: string
   keywords?: string
   /** Only shown when the query matches one of its keywords. */
@@ -21,6 +22,8 @@ interface PaletteProps {
   onClose: () => void
   onOpenProject: (id: string) => void
   onOpenMili: () => void
+  theme: ThemePreference
+  onThemeChange: (t: ThemePreference) => void
 }
 
 export function CommandPalette({ open, ...props }: PaletteProps & { open: boolean }) {
@@ -28,7 +31,7 @@ export function CommandPalette({ open, ...props }: PaletteProps & { open: boolea
   return <AnimatePresence>{open && <PaletteBody {...props} />}</AnimatePresence>
 }
 
-function PaletteBody({ onClose, onOpenProject, onOpenMili }: PaletteProps) {
+function PaletteBody({ onClose, onOpenProject, onOpenMili, theme, onThemeChange }: PaletteProps) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -50,6 +53,14 @@ function PaletteBody({ onClose, onOpenProject, onOpenMili }: PaletteProps) {
       })),
       { id: 'linkedin', label: 'LinkedIn', group: 'Links', hint: '↗', run: () => openLink(profile.links.linkedin) },
       { id: 'github', label: 'GitHub', group: 'Links', hint: '↗', run: () => openLink(profile.links.github) },
+      ...(['system', 'light', 'dark'] as const).map<Command>((t) => ({
+        id: `theme-${t}`,
+        label: t === 'system' ? 'Use system theme' : `Switch to ${t} theme`,
+        group: 'Theme',
+        hint: t === theme ? '✓ current' : '',
+        keywords: 'theme appearance mode color dark light system',
+        run: () => onThemeChange(t),
+      })),
       {
         id: 'mili',
         label: '🐈 Meet Mili',
@@ -60,7 +71,7 @@ function PaletteBody({ onClose, onOpenProject, onOpenMili }: PaletteProps) {
         run: onOpenMili,
       },
     ],
-    [onOpenProject, onOpenMili],
+    [onOpenProject, onOpenMili, theme, onThemeChange],
   )
 
   const results = useMemo(() => {
@@ -104,7 +115,7 @@ function PaletteBody({ onClose, onOpenProject, onOpenMili }: PaletteProps) {
     <>
 
         <motion.div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-[14vh] backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/25 dark:bg-black/50 px-4 pt-[14vh] backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -119,10 +130,10 @@ function PaletteBody({ onClose, onOpenProject, onOpenMili }: PaletteProps) {
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
             transition={{ duration: 0.15 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-ink-800/95 shadow-2xl shadow-sky-500/10"
+            className="w-full max-w-xl overflow-hidden rounded-2xl border border-line-strong bg-surface/95 shadow-2xl shadow-sky-500/10"
           >
-            <div className="flex items-center gap-3 border-b border-white/5 px-4">
-              <span className="text-lg text-sky-300">⌕</span>
+            <div className="flex items-center gap-3 border-b border-line px-4">
+              <span className="text-lg text-sky-700 dark:text-sky-300">⌕</span>
               <input
                 ref={inputRef}
                 autoFocus
@@ -133,17 +144,17 @@ function PaletteBody({ onClose, onOpenProject, onOpenMili }: PaletteProps) {
                 }}
                 onKeyDown={onKeyDown}
                 placeholder="Search projects, sections, tech…"
-                className="h-14 flex-1 bg-transparent text-white placeholder:text-zinc-500 focus:outline-none"
+                className="h-14 flex-1 bg-transparent text-fg placeholder:text-subtle focus:outline-none"
                 role="combobox"
                 aria-expanded="true"
                 aria-controls="palette-results"
                 aria-activedescendant={results[active] ? `cmd-${results[active].id}` : undefined}
               />
-              <kbd className="rounded border border-white/10 px-1.5 font-mono text-[11px] text-zinc-400">esc</kbd>
+              <kbd className="rounded border border-line-strong px-1.5 font-mono text-[11px] text-muted">esc</kbd>
             </div>
             <ul ref={listRef} id="palette-results" role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
               {results.length === 0 && (
-                <li className="px-3 py-8 text-center text-sm text-zinc-500">No results for “{query}”</li>
+                <li className="px-3 py-8 text-center text-sm text-subtle">No results for “{query}”</li>
               )}
               {results.map((c, i) => {
                 const header = c.group !== lastGroup ? c.group : null
@@ -151,7 +162,7 @@ function PaletteBody({ onClose, onOpenProject, onOpenMili }: PaletteProps) {
                 return (
                   <li key={c.id} role="presentation">
                     {header && (
-                      <p className="px-3 pt-3 pb-1 font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-500">
+                      <p className="px-3 pt-3 pb-1 font-mono text-[10px] uppercase tracking-[0.2em] text-subtle">
                         {header}
                       </p>
                     )}
@@ -163,17 +174,17 @@ function PaletteBody({ onClose, onOpenProject, onOpenMili }: PaletteProps) {
                       onMouseMove={() => setActive(i)}
                       onClick={() => run(c)}
                       className={`flex cursor-pointer items-center justify-between gap-4 rounded-lg px-3 py-2 text-sm ${
-                        i === active ? 'bg-sky-400/10 text-white' : 'text-zinc-300'
+                        i === active ? 'bg-sky-400/10 text-fg' : 'text-fg-2'
                       }`}
                     >
                       <span className="truncate">{c.label}</span>
-                      <span className="shrink-0 text-xs text-zinc-500">{c.hint}</span>
+                      <span className="shrink-0 text-xs text-subtle">{c.hint}</span>
                     </div>
                   </li>
                 )
               })}
             </ul>
-            <div className="flex gap-4 border-t border-white/5 px-4 py-2 font-mono text-[11px] text-zinc-500">
+            <div className="flex gap-4 border-t border-line px-4 py-2 font-mono text-[11px] text-subtle">
               <span>↑↓ navigate</span>
               <span>↵ open</span>
               <span className="ml-auto">inspired by the Admin global search I worked on</span>

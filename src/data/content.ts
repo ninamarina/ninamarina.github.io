@@ -2,44 +2,46 @@
 
 export type Accent = 'violet' | 'sky' | 'emerald' | 'amber' | 'rose'
 
+// Each accent pairs a light-theme class with its `dark:` counterpart.
+// Classes are written out in full so Tailwind can find them.
 export const accents: Record<
   Accent,
   { text: string; dot: string; chip: string; glow: string; border: string }
 > = {
   violet: {
-    text: 'text-violet-300',
-    dot: 'bg-violet-400',
-    chip: 'bg-violet-400/10 text-violet-200 ring-violet-400/20',
-    glow: 'from-violet-500/20',
-    border: 'hover:border-violet-400/40',
+    text: 'text-violet-700 dark:text-violet-300',
+    dot: 'bg-violet-500 dark:bg-violet-400',
+    chip: 'bg-violet-500/10 text-violet-800 ring-violet-500/25 dark:bg-violet-400/10 dark:text-violet-200 dark:ring-violet-400/20',
+    glow: 'from-violet-400/20 dark:from-violet-500/20',
+    border: 'hover:border-violet-500/40 dark:hover:border-violet-400/40',
   },
   sky: {
-    text: 'text-sky-300',
-    dot: 'bg-sky-400',
-    chip: 'bg-sky-400/10 text-sky-200 ring-sky-400/20',
-    glow: 'from-sky-500/20',
-    border: 'hover:border-sky-400/40',
+    text: 'text-sky-700 dark:text-sky-300',
+    dot: 'bg-sky-500 dark:bg-sky-400',
+    chip: 'bg-sky-500/10 text-sky-800 ring-sky-500/25 dark:bg-sky-400/10 dark:text-sky-200 dark:ring-sky-400/20',
+    glow: 'from-sky-400/20 dark:from-sky-500/20',
+    border: 'hover:border-sky-500/40 dark:hover:border-sky-400/40',
   },
   emerald: {
-    text: 'text-emerald-300',
-    dot: 'bg-emerald-400',
-    chip: 'bg-emerald-400/10 text-emerald-200 ring-emerald-400/20',
-    glow: 'from-emerald-500/20',
-    border: 'hover:border-emerald-400/40',
+    text: 'text-emerald-700 dark:text-emerald-300',
+    dot: 'bg-emerald-500 dark:bg-emerald-400',
+    chip: 'bg-emerald-500/10 text-emerald-800 ring-emerald-500/25 dark:bg-emerald-400/10 dark:text-emerald-200 dark:ring-emerald-400/20',
+    glow: 'from-emerald-400/20 dark:from-emerald-500/20',
+    border: 'hover:border-emerald-500/40 dark:hover:border-emerald-400/40',
   },
   amber: {
-    text: 'text-amber-300',
-    dot: 'bg-amber-400',
-    chip: 'bg-amber-400/10 text-amber-200 ring-amber-400/20',
-    glow: 'from-amber-500/20',
-    border: 'hover:border-amber-400/40',
+    text: 'text-amber-700 dark:text-amber-300',
+    dot: 'bg-amber-500 dark:bg-amber-400',
+    chip: 'bg-amber-500/10 text-amber-800 ring-amber-500/25 dark:bg-amber-400/10 dark:text-amber-200 dark:ring-amber-400/20',
+    glow: 'from-amber-400/20 dark:from-amber-500/20',
+    border: 'hover:border-amber-500/40 dark:hover:border-amber-400/40',
   },
   rose: {
-    text: 'text-rose-300',
-    dot: 'bg-rose-400',
-    chip: 'bg-rose-400/10 text-rose-200 ring-rose-400/20',
-    glow: 'from-rose-500/20',
-    border: 'hover:border-rose-400/40',
+    text: 'text-rose-700 dark:text-rose-300',
+    dot: 'bg-rose-500 dark:bg-rose-400',
+    chip: 'bg-rose-500/10 text-rose-800 ring-rose-500/25 dark:bg-rose-400/10 dark:text-rose-200 dark:ring-rose-400/20',
+    glow: 'from-rose-400/20 dark:from-rose-500/20',
+    border: 'hover:border-rose-500/40 dark:hover:border-rose-400/40',
   },
 }
 

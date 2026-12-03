@@ -27,7 +27,7 @@ export function MiliGallery({ open, onClose }: { open: boolean; onClose: () => v
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-50 overflow-y-auto bg-ink-950/90 backdrop-blur-md"
+          className="fixed inset-0 z-50 overflow-y-auto bg-bg/90 backdrop-blur-md"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -42,7 +42,7 @@ export function MiliGallery({ open, onClose }: { open: boolean; onClose: () => v
               onClick={onClose}
               aria-label="Close"
               autoFocus
-              className="fixed top-5 right-5 grid size-10 place-items-center rounded-full border border-white/10 bg-ink-900 text-zinc-300 transition hover:text-white"
+              className="fixed top-5 right-5 grid size-10 place-items-center rounded-full border border-line-strong bg-surface text-fg-2 transition hover:text-fg"
             >
               ✕
             </button>
@@ -50,14 +50,14 @@ export function MiliGallery({ open, onClose }: { open: boolean; onClose: () => v
               id="mili-title"
               initial={{ y: 12, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              className="font-hand text-6xl text-amber-200"
+              className="font-hand text-6xl text-amber-700 dark:text-amber-200"
             >
               Meet Mili 🐾
             </motion.h2>
-            <p className="mt-3 text-center text-zinc-400">
+            <p className="mt-3 text-center text-muted">
               Chief Napping Officer. Has reviewed every line of code I wrote from home. You found her!
             </p>
-            <p className="mt-1 font-mono text-xs text-zinc-600">(drag her around — she doesn't mind)</p>
+            <p className="mt-1 font-mono text-xs text-faint">(drag her around — she doesn't mind)</p>
             <div className="mt-10 flex flex-wrap items-end justify-center gap-x-6 gap-y-10" onClick={(e) => e.stopPropagation()}>
               {miliPhotos.map((p, i) => (
                 <motion.figure
@@ -80,7 +80,7 @@ export function MiliGallery({ open, onClose }: { open: boolean; onClose: () => v
                     draggable={false}
                     className="pointer-events-none h-44 w-full object-contain object-bottom drop-shadow-[0_12px_20px_rgba(0,0,0,0.6)] sm:h-52"
                   />
-                  <figcaption className="font-hand mt-2 text-2xl text-zinc-200">{p.caption}</figcaption>
+                  <figcaption className="font-hand mt-2 text-2xl text-fg-2">{p.caption}</figcaption>
                 </motion.figure>
               ))}
             </div>

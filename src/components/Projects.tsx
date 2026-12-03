@@ -36,23 +36,23 @@ function ProjectCard({ project: p, index, onOpen }: { project: Project; index: n
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-60px' }}
       transition={{ duration: 0.5, delay: (index % 3) * 0.06 }}
-      className={`group relative flex flex-col overflow-hidden rounded-3xl border border-white/5 bg-ink-900/60 p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 ${a.border} ${sizeClasses[p.size]}`}
+      className={`group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-surface/70 p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 ${a.border} ${sizeClasses[p.size]}`}
     >
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute -top-24 -right-24 size-64 rounded-full bg-gradient-to-br ${a.glow} to-transparent opacity-60 blur-2xl transition-opacity group-hover:opacity-100`}
       />
-      <div className="relative flex items-center gap-2 text-xs text-zinc-400">
+      <div className="relative flex items-center gap-2 text-xs text-muted">
         <span className={`size-1.5 rounded-full ${a.dot}`} />
-        <span className="font-medium text-zinc-300">{p.company}</span>
+        <span className="font-medium text-fg-2">{p.company}</span>
         <span>·</span>
         <span>{p.team}</span>
         {p.role && (
           <span className={`ml-1 rounded-full px-2 py-0.5 ring-1 ${a.chip}`}>{p.role}</span>
         )}
       </div>
-      <h3 className="relative mt-3 text-lg font-bold leading-snug text-white sm:text-xl">{p.title}</h3>
-      <p className={`relative mt-2 text-sm leading-relaxed text-zinc-400 ${p.size === 'sm' ? 'line-clamp-3' : ''}`}>
+      <h3 className="relative mt-3 text-lg font-bold leading-snug text-fg sm:text-xl">{p.title}</h3>
+      <p className={`relative mt-2 text-sm leading-relaxed text-muted ${p.size === 'sm' ? 'line-clamp-3' : ''}`}>
         {p.summary}
       </p>
 
@@ -84,9 +84,9 @@ export function SectionHeading({ eyebrow, title, subtitle }: { eyebrow: string; 
       viewport={{ once: true }}
       transition={{ duration: 0.5 }}
     >
-      <p className="font-mono text-xs uppercase tracking-[0.2em] text-sky-300">{eyebrow}</p>
-      <h2 className="mt-3 max-w-2xl text-3xl font-bold tracking-tight text-white sm:text-4xl">{title}</h2>
-      {subtitle && <p className="mt-3 max-w-2xl text-zinc-400">{subtitle}</p>}
+      <p className="font-mono text-xs uppercase tracking-[0.2em] text-sky-700 dark:text-sky-300">{eyebrow}</p>
+      <h2 className="mt-3 max-w-2xl text-3xl font-bold tracking-tight text-fg sm:text-4xl">{title}</h2>
+      {subtitle && <p className="mt-3 max-w-2xl text-muted">{subtitle}</p>}
     </motion.div>
   )
 }

@@ -1,36 +1,92 @@
 @import "tailwindcss";
 
+/* Dark mode follows a `.dark` class on <html>, set from the user's choice (System / Light / Dark). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Components use these semantic names (bg, surface, fg, muted, line…)
+ * instead of raw colors, so both themes come from this one place.
+ */
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #efede7;
+  --fg: #111318;
+  --fg-2: #33363f;
+  --muted: #5b5f6b;
+  --subtle: #7a7e89;
+  --faint: #a3a6af;
+  --line: rgb(17 19 24 / 0.08);
+  --line-strong: rgb(17 19 24 / 0.14);
+  --dot: rgb(17 19 24 / 0.1);
+  --grad-1: #7c3aed;
+  --grad-2: #0284c7;
+  --grad-3: #059669;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #07080d;
+  --surface: #0d0f17;
+  --surface-2: #141724;
+  --fg: #ffffff;
+  --fg-2: #d4d4d8;
+  --muted: #a1a1aa;
+  --subtle: #71717a;
+  --faint: #52525b;
+  --line: rgb(255 255 255 / 0.06);
+  --line-strong: rgb(255 255 255 / 0.11);
+  --dot: rgb(255 255 255 / 0.09);
+  --grad-1: #c4b5fd;
+  --grad-2: #7dd3fc;
+  --grad-3: #6ee7b7;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+}
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-hand: "Caveat", "Comic Sans MS", cursive;
+  /* Fixed dark ink, used on colored backgrounds (logo, checked boxes) in both themes. */
   --color-ink-950: #07080d;
-  --color-ink-900: #0d0f17;
-  --color-ink-800: #141724;
-  --color-ink-700: #1e2233;
 }
 
 html {
   scroll-behavior: smooth;
-  background: var(--color-ink-950);
-  color-scheme: dark;
+  background: var(--bg);
 }
 
 body {
-  @apply bg-ink-950 font-sans text-zinc-300 antialiased;
+  @apply bg-bg font-sans text-fg-2 antialiased transition-colors duration-300;
 }
 
 ::selection {
-  @apply bg-violet-500/40 text-white;
+  @apply bg-violet-500/30 text-fg;
 }
 
 .bg-dots {
-  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
 .text-gradient {
-  @apply bg-gradient-to-r from-violet-300 via-sky-300 to-emerald-300 bg-clip-text text-transparent;
+  background-image: linear-gradient(to right, var(--grad-1), var(--grad-2), var(--grad-3));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 @keyframes dash {
@@ -42,5 +98,6 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  body { transition: none; }
   .animate-dash, .animate-pulse { animation: none; }
 }

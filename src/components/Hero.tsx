@@ -20,23 +20,23 @@ export function Hero() {
     <section id="top" className="relative overflow-hidden pt-28 pb-16 md:pt-36">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-r from-violet-600/25 via-sky-500/15 to-emerald-500/10 blur-3xl"
+        className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-r from-violet-400/25 via-sky-300/20 to-emerald-300/15 blur-3xl dark:from-violet-600/25 dark:via-sky-500/15 dark:to-emerald-500/10"
       />
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 md:grid-cols-[1.1fr_1fr]">
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-zinc-300">
+          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-line-strong bg-fg/5 px-3 py-1 text-xs text-fg-2">
             <span className="size-1.5 rounded-full bg-emerald-400" />
             {profile.role} · {profile.location}
           </p>
-          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-6xl">
+          <h1 className="text-4xl font-extrabold tracking-tight text-fg sm:text-6xl">
             {profile.name}
             <span className="text-gradient mt-3 block text-3xl sm:text-5xl">{profile.tagline}</span>
           </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-zinc-400">{profile.intro}</p>
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{profile.intro}</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a
               href="#work"
-              className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-ink-950 transition hover:bg-zinc-200"
+              className="rounded-xl bg-fg px-5 py-2.5 text-sm font-semibold text-bg transition hover:opacity-85"
             >
               See my work
             </a>
@@ -44,7 +44,7 @@ export function Hero() {
               href={profile.links.linkedin}
               target="_blank"
               rel="noreferrer"
-              className="rounded-xl border border-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-white/30"
+              className="rounded-xl border border-line-strong px-5 py-2.5 text-sm font-semibold text-fg transition hover:border-fg/30"
             >
               LinkedIn ↗
             </a>
@@ -52,7 +52,7 @@ export function Hero() {
               href={profile.links.github}
               target="_blank"
               rel="noreferrer"
-              className="rounded-xl border border-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-white/30"
+              className="rounded-xl border border-line-strong px-5 py-2.5 text-sm font-semibold text-fg transition hover:border-fg/30"
             >
               GitHub ↗
             </a>
@@ -67,7 +67,7 @@ export function Hero() {
         >
           <div
             ref={boardRef}
-            className="bg-dots relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/10 bg-ink-900 shadow-2xl shadow-violet-900/20"
+            className="bg-dots relative aspect-[4/3] overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-2xl shadow-violet-900/10 dark:shadow-violet-900/20"
             aria-label="A small canvas with draggable sticky notes"
           >
             <figure className="pointer-events-none absolute w-[24%]" style={{ left: '64.5%', top: '66%' }}>
@@ -117,7 +117,7 @@ export function Hero() {
                 {s.text}
               </motion.div>
             ))}
-            <span className="absolute bottom-3 left-3 font-mono text-[11px] text-zinc-500">drag the notes ✋</span>
+            <span className="absolute bottom-3 left-3 font-mono text-[11px] text-subtle">drag the notes ✋</span>
           </div>
         </motion.div>
       </div>
@@ -129,10 +129,10 @@ export function Hero() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 + i * 0.08 }}
-            className="flex flex-col rounded-2xl border border-white/5 bg-white/[0.02] p-5"
+            className="flex flex-col rounded-2xl border border-line bg-fg/[0.02] p-5"
           >
-            <dt className="text-sm text-zinc-400">{s.label}</dt>
-            <dd className="order-first text-3xl font-bold text-white">{s.value}</dd>
+            <dt className="text-sm text-muted">{s.label}</dt>
+            <dd className="order-first text-3xl font-bold text-fg">{s.value}</dd>
           </motion.div>
         ))}
       </dl>
