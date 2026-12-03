@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, type RefObject } from 'react'
-import { accents, type Project } from '../data/content'
+import { accents, liveDemoKinds, type Project } from '../data/content'
 import { DemoPreview } from './DemoPreview'
-import { CanvasDemo } from './demos/CanvasDemo'
+import { LiveDemo } from './demos/LiveDemo'
 
 export function ProjectDialog({ project, onClose }: { project: Project | null; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -87,9 +87,9 @@ function DialogBody({
 
       {p.demo && (
         <div className="mt-6">
-          {p.demo.kind === 'canvas' ? (
+          {p.demo.status === 'live' && liveDemoKinds.includes(p.demo.kind) ? (
             <div className="h-[28rem] sm:h-[30rem]">
-              <CanvasDemo />
+              <LiveDemo kind={p.demo.kind} variant="dialog" />
             </div>
           ) : (
             <div className="h-60">

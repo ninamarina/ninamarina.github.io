@@ -30,6 +30,15 @@ export interface Scene<Hit = unknown> {
   onBackgroundClick?(): void
   /** What the pointer is over while no button is pressed (null when over nothing or outside). */
   onHover?(hit: Hit | null): void
+  /** A double click (or double tap) on something hit-testable. */
+  onDoubleClick?(hit: Hit, p: Vec): void
+  /** Keys pressed while the canvas has focus. Return true if handled (the engine then skips its own). */
+  onKeyDown?(e: KeyboardEvent): boolean
+  /**
+   * Advances the scene's own animations by `dt` ms before each frame is drawn.
+   * Return true while still animating, so the engine keeps drawing frames.
+   */
+  tick?(dt: number): boolean
   cursor?(hit: Hit | null): string
   contentBounds(): Rect | null
 }
@@ -40,6 +49,8 @@ export interface EngineOptions {
   /** Space kept around content when fitting it in view, in screen pixels. */
   fitPadding?: number
   onZoomChange?: (zoom: number) => void
+  /** Any change of zoom or pan (e.g. to keep HTML overlays in place). */
+  onViewChange?: () => void
   /**
    * 'scroll': any scroll zooms (a full-screen or focused canvas).
    * 'modifier': only ⌘/Ctrl + scroll or a trackpad pinch zooms; a plain scroll is left to the page,
@@ -108,10 +119,13 @@ export class CanvasEngine<Hit = unknown> {
     | { kind: 'pinch'; dist: number; mid: Vec }
     | null = null
   private cleanup: (() => void)[] = []
+  private frameListeners = new Set<() => void>()
   private readonly minZoom: number
   private readonly maxZoom: number
   private readonly fitPadding: number
   private readonly onZoomChange?: (zoom: number) => void
+  private readonly onViewChange?: () => void
+  private lastFrame = 0
   private readonly wheelZoom: 'scroll' | 'modifier'
   private readonly onScrollPassThrough?: () => void
 
@@ -121,7 +135,7 @@ export class CanvasEngine<Hit = unknown> {
   constructor(
     canvas: HTMLCanvasElement,
     scene: Scene<Hit>,
-    { minZoom = 0.06, maxZoom = 4, fitPadding = 40, onZoomChange, wheelZoom = 'scroll', onScrollPassThrough }: EngineOptions = {},
+    { minZoom = 0.06, maxZoom = 4, fitPadding = 40, onZoomChange, onViewChange, wheelZoom = 'scroll', onScrollPassThrough }: EngineOptions = {},
   ) {
     this.canvas = canvas
     this.scene = scene
@@ -130,6 +144,7 @@ export class CanvasEngine<Hit = unknown> {
     this.maxZoom = maxZoom
     this.fitPadding = fitPadding
     this.onZoomChange = onZoomChange
+    this.onViewChange = onViewChange
     this.wheelZoom = wheelZoom
     this.onScrollPassThrough = onScrollPassThrough
     this.readPalette()
@@ -154,6 +169,7 @@ export class CanvasEngine<Hit = unknown> {
     this.listen('pointerleave', this.onPointerLeave)
     this.listen('wheel', this.onWheel, { passive: false })
     this.listen('keydown', this.onKeyDown)
+    this.listen('dblclick', this.onDoubleClick)
     this.resize()
   }
 
@@ -167,14 +183,38 @@ export class CanvasEngine<Hit = unknown> {
   /** Redraw on the next animation frame (coalesced). */
   render = () => {
     if (this.frame) return
-    this.frame = requestAnimationFrame(() => {
+    this.frame = requestAnimationFrame((now) => {
       this.frame = 0
+      // Scene animations advance by real elapsed time (capped, so a backgrounded tab doesn't jump).
+      const dt = this.lastFrame ? Math.min(64, now - this.lastFrame) : 16
+      const animating = this.scene.tick?.(dt) ?? false
+      this.lastFrame = animating ? now : 0
       this.draw()
+      if (animating) this.render()
     })
   }
 
   getZoom() {
     return this.zoom
+  }
+
+  /** Gives keyboard focus back to the canvas (e.g. after editing text in an overlay). */
+  focus() {
+    this.canvas.focus({ preventScroll: true })
+  }
+
+  /**
+   * Runs `fn` after every drawn frame, so HTML overlays can follow the canvas exactly (pans, zooms
+   * and scene animations included). Returns the unsubscribe function.
+   */
+  onFrame(fn: () => void) {
+    this.frameListeners.add(fn)
+    return () => void this.frameListeners.delete(fn)
+  }
+
+  /** World point → CSS pixels relative to the canvas (for positioning HTML overlays). */
+  worldToScreen(p: Vec): Vec {
+    return { x: p.x * this.zoom + this.offset.x, y: p.y * this.zoom + this.offset.y }
   }
 
   /** Zooms right away (used by touch pinch, which must follow the fingers exactly). */
@@ -267,6 +307,7 @@ export class CanvasEngine<Hit = unknown> {
     this.zoom = zoom
     this.offset = offset
     if (changed) this.onZoomChange?.(zoom)
+    this.onViewChange?.()
     this.render()
   }
 
@@ -275,8 +316,11 @@ export class CanvasEngine<Hit = unknown> {
   }
 
   private local(e: { clientX: number; clientY: number }): Vec {
+    // Undo any CSS scale on the way (e.g. a dialog animating in), so points land in layout pixels.
     const r = this.canvas.getBoundingClientRect()
-    return { x: e.clientX - r.left, y: e.clientY - r.top }
+    const sx = r.width ? this.size.w / r.width : 1
+    const sy = r.height ? this.size.h / r.height : 1
+    return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy }
   }
 
   private readPalette() {
@@ -294,7 +338,9 @@ export class CanvasEngine<Hit = unknown> {
   }
 
   private resize() {
-    const r = this.canvas.getBoundingClientRect()
+    // Layout size, not getBoundingClientRect: that one includes CSS transforms, so a canvas
+    // measured mid-animation (e.g. a dialog scaling in) would end up blurry and misaligned.
+    const r = { width: this.canvas.clientWidth, height: this.canvas.clientHeight }
     if (!r.width || !r.height) return
     const prev = this.size
     this.dpr = window.devicePixelRatio || 1
@@ -337,6 +383,7 @@ export class CanvasEngine<Hit = unknown> {
 
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * offset.x, dpr * offset.y)
     this.scene.draw(ctx, { zoom, palette })
+    this.frameListeners.forEach((f) => f())
   }
 
   private onPointerDown(e: PointerEvent) {
@@ -413,7 +460,6 @@ export class CanvasEngine<Hit = unknown> {
     this.render()
   }
 
-  /** Scrolling zooms around the cursor; panning is done by dragging the background. */
   /** Hover: tell the scene what's under the pointer, and show what a press would do. */
   private hover(p: Vec) {
     const hit = this.scene.hitTest(this.toWorld(p), this.zoom)
@@ -429,6 +475,7 @@ export class CanvasEngine<Hit = unknown> {
     }
   }
 
+  /** Scrolling zooms around the cursor; panning is done by dragging the background. */
   private onWheel(e: WheelEvent) {
     const modified = e.ctrlKey || e.metaKey
     if (this.wheelZoom === 'modifier' && !modified) {
@@ -459,7 +506,21 @@ export class CanvasEngine<Hit = unknown> {
     this.zoomSmoothly(Math.exp(step * boost), this.local(e))
   }
 
+  private onDoubleClick(e: MouseEvent) {
+    const world = this.toWorld(this.local(e))
+    const hit = this.scene.hitTest(world, this.zoom)
+    if (hit !== null) {
+      this.scene.onDoubleClick?.(hit, world)
+      this.render()
+    }
+  }
+
   private onKeyDown(e: KeyboardEvent) {
+    if (this.scene.onKeyDown?.(e)) {
+      e.preventDefault()
+      this.render()
+      return
+    }
     const pan = (dx: number, dy: number) => {
       this.userMoved = true
       this.setView(this.zoom, { x: this.offset.x + dx, y: this.offset.y + dy })

@@ -67,6 +67,9 @@ export const stats = [
 
 export type DemoKind = 'canvas' | 'mindmap' | 'kpi' | 'crawler' | 'search' | 'versions'
 
+/** Demos that run live, on their card and in the case study (the rest show a static preview). */
+export const liveDemoKinds: DemoKind[] = ['canvas', 'mindmap']
+
 export interface Project {
   id: string
   title: string
@@ -122,7 +125,7 @@ export const projects: Project[] = [
     stack: ['React', 'TypeScript', 'Canvas 2D'],
     accent: 'rose',
     size: 'md',
-    demo: { kind: 'mindmap', label: 'Build a mind map with Tab and Enter and watch it re-layout', status: 'soon' },
+    demo: { kind: 'mindmap', label: 'Build a mind map with Tab and Enter, collapse and move branches, and watch it re-layout', status: 'live' },
   },
   {
     id: 'kpi',

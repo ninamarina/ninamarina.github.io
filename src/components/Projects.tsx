@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
-import { accents, projects, type Project } from '../data/content'
+import { accents, liveDemoKinds, projects, type Project } from '../data/content'
 import { DemoPreview } from './DemoPreview'
-import { CanvasDemo } from './demos/CanvasDemo'
+import { LiveDemo } from './demos/LiveDemo'
 
 const sizeClasses: Record<Project['size'], string> = {
   lg: 'md:col-span-4 md:row-span-2',
@@ -29,8 +29,8 @@ export function Projects({ onOpen }: { onOpen: (id: string) => void }) {
 function ProjectCard({ project: p, index, onOpen }: { project: Project; index: number; onOpen: (id: string) => void }) {
   const a = accents[p.accent]
   const showPreview = p.demo && p.size !== 'sm'
-  // A live canvas demo plays right on the card; other demos show a static preview.
-  const liveCanvas = p.demo?.kind === 'canvas' && p.demo.status === 'live'
+  // Live demos play right on the card; the others show a static preview.
+  const live = !!p.demo && p.demo.status === 'live' && liveDemoKinds.includes(p.demo.kind)
   return (
     <motion.div
       initial={{ opacity: 0, y: 24 }}
@@ -66,8 +66,8 @@ function ProjectCard({ project: p, index, onOpen }: { project: Project; index: n
       </p>
 
       {showPreview && p.demo && (
-        <div className={`pointer-events-none relative mt-5 flex-1 ${liveCanvas ? 'min-h-80' : ''}`}>
-          {liveCanvas ? <CanvasDemo variant="card" /> : <DemoPreview kind={p.demo.kind} />}
+        <div className={`pointer-events-none relative mt-5 flex-1 ${live ? 'min-h-80' : ''}`}>
+          {live ? <LiveDemo kind={p.demo.kind} variant="card" /> : <DemoPreview kind={p.demo.kind} />}
         </div>
       )}
 
