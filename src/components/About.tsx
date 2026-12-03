@@ -84,7 +84,15 @@ export function About() {
               </button>{' '}
               cat person · based in {profile.location.split(',')[0]}
             </p>
-            {miliUp && <p className="font-hand mt-2 text-xl text-amber-700 dark:text-amber-200">that's Mili! 🐾</p>}
+            {/* Overlaid (not in the flow), so it fades in without resizing the card or pushing anything down. */}
+            <p
+              aria-hidden={!miliUp}
+              className={`font-hand pointer-events-none absolute top-4 right-6 -rotate-3 text-xl text-amber-700 transition-opacity duration-300 motion-reduce:transition-none dark:text-amber-200 ${
+                miliUp ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              that's Mili! 🐾
+            </p>
           </div>
         </motion.div>
       </div>
