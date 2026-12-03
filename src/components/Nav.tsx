@@ -31,9 +31,12 @@ export function Nav({
           <button
             type="button"
             onClick={onOpenPalette}
-            className="flex items-center gap-3 rounded-lg border border-line-strong bg-fg/5 px-3 py-1.5 text-sm text-muted transition hover:border-sky-400/40 hover:text-fg"
+            className="group flex items-center gap-3 rounded-lg border border-line-strong bg-fg/5 px-3 py-1.5 text-sm text-muted transition hover:border-sky-400/40 hover:text-fg"
           >
-            <span className="text-sky-700 dark:text-sky-300">⌕</span>
+            <svg viewBox="0 0 24 24" className="size-4 text-subtle transition group-hover:text-fg" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m20 20-4.4-4.4" />
+            </svg>
             <span className="hidden sm:inline">Search</span>
             <kbd className="rounded border border-line-strong bg-surface px-1.5 font-mono text-[11px]">
               {isMac ? '⌘' : 'Ctrl'} K

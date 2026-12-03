@@ -138,7 +138,10 @@ function PaletteBody({ onClose, onOpenProject, onOpenMili, theme, onThemeChange 
             className="w-full max-w-xl overflow-hidden rounded-2xl border border-line-strong bg-surface/95 shadow-2xl shadow-sky-500/10"
           >
             <div className="flex items-center gap-3 border-b border-line px-4">
-              <span className="text-lg text-sky-700 dark:text-sky-300">⌕</span>
+              <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-subtle" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="m20 20-4.4-4.4" />
+              </svg>
               <input
                 ref={inputRef}
                 autoFocus
