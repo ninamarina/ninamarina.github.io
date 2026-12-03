@@ -13,11 +13,13 @@ import { layoutMindMap, type LayoutNode, type Orientation } from './mindMapLayou
 export interface MindNode extends LayoutNode {
   text: string
   parent: string | null
+  /** For the root's children: their branch color, kept as branches are added, moved or deleted. */
+  color?: number
 }
 
 export type MindHit =
   | { kind: 'node'; id: string }
-  | { kind: 'add-child'; id: string }
+  | { kind: 'add-child'; id: string; side?: 1 | -1 }
   | { kind: 'add-sibling'; id: string }
   | { kind: 'collapse'; id: string }
   | { kind: 'expand'; id: string }
@@ -25,7 +27,7 @@ export type MindHit =
 const FONT = 'Inter, ui-sans-serif, system-ui, sans-serif'
 const NODE = { font: 16, padX: 18, minW: 72, h: 40 }
 const ROOT = { font: 20, padX: 24, minW: 120, h: 54 }
-/** Per-branch colors, by index of the root's child the branch hangs from. */
+/** Branch colors, given to each of the root's children in turn. */
 const BRANCH_LIGHT = ['#4a8c4f', '#b3261e', '#c2508a', '#2f6db5', '#c27c0e', '#7b52c7']
 const BRANCH_DARK = ['#7cc47f', '#f07167', '#f08cc0', '#6ea8ff', '#f0b45a', '#b394f5']
 /** Node positions ease toward their layout, closing ~63% of the distance every this many ms. */
@@ -48,14 +50,28 @@ export class MindMapScene implements Scene<MindHit> {
   private rootPos: Vec = { x: 0, y: 0 }
   private target = new Map<string, Vec>()
   private current = new Map<string, Vec>()
-  private drag: { id: string; offset: Vec; moved: number; dropTarget: string | null } | null = null
+  private drag: {
+    id: string
+    offset: Vec
+    moved: number
+    dropTarget: string | null
+    /** Which side of its parent the dragged node is on right now; its branch follows it live. */
+    side: 1 | -1
+    /** Where the branch's nodes sit in the layout, to mirror them from when it crosses over. */
+    base: Map<string, Vec>
+  } | null = null
   private zoom = 1
   private measureCtx = document.createElement('canvas').getContext('2d')!
   private reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
   private nextId = 1
+  private nextColor = 0
+
+  /** Set while the sample tree is being built, so first-level nodes get their colors. */
+  private rootIdOrNull: string | null = null
 
   constructor(tree: SampleTree) {
-    this.rootId = this.addTree(tree, null)
+    this.rootId = this.rootIdOrNull = `n${this.nextId}`
+    this.addTree(tree, null)
     this.relayout(false)
   }
 
@@ -66,6 +82,7 @@ export class MindMapScene implements Scene<MindHit> {
     const node: MindNode = { id, text: t.text, parent, children: [], collapsed: false, w: 0, h: 0 }
     this.nodes.set(id, node)
     this.measure(node)
+    if (parent && parent === this.rootIdOrNull) node.color = this.nextColor++
     node.children = (t.children ?? []).map((c) => this.addTree(c, id))
     return id
   }
@@ -113,17 +130,32 @@ export class MindMapScene implements Scene<MindHit> {
     return this.nodes.get(id)!.children.reduce((sum, c) => sum + 1 + this.countDescendants(c), 0)
   }
 
-  private branchIndex(id: string): number {
+  /** The root's child this node's branch hangs from (null for the root). */
+  private branch(id: string): MindNode | null {
     let n = this.nodes.get(id)!
-    if (!n.parent) return -1
+    if (!n.parent) return null
     while (n.parent !== this.rootId) n = this.nodes.get(n.parent!)!
-    return this.nodes.get(this.rootId)!.children.indexOf(n.id)
+    return n
+  }
+
+  /**
+   * Which way this node's branch grows: 1 = right / down, -1 = left / up. A branch being dragged
+   * grows toward the side of its parent it's on at the moment.
+   */
+  private dir(id: string): 1 | -1 {
+    if (this.drag && this.drag.id !== this.rootId && this.isInSubtree(id, this.drag.id)) return this.drag.side
+    return this.branch(id)?.side ?? 1
+  }
+
+  /** Along the flow, where a node's center is (x in the horizontal layout, y in the vertical one). */
+  private alongCenter(r: Rect) {
+    return this.orientation === 'horizontal' ? r.x + r.w / 2 : r.y + r.h / 2
   }
 
   private color(id: string, palette: Palette) {
-    const i = this.branchIndex(id)
+    const b = this.branch(id)
     const colors = palette.dark ? BRANCH_DARK : BRANCH_LIGHT
-    return i < 0 ? palette.fg : colors[i % colors.length]
+    return b ? colors[(b.color ?? 0) % colors.length] : palette.fg
   }
 
   setText(id: string, text: string) {
@@ -133,10 +165,15 @@ export class MindMapScene implements Scene<MindHit> {
     this.relayout()
   }
 
-  addChild(parentId: string): string {
+  /** `side` only matters when adding to the root: which side of it the new branch goes. */
+  addChild(parentId: string, side: 1 | -1 = 1): string {
     const parent = this.nodes.get(parentId)!
     const id = `n${this.nextId++}`
     const node: MindNode = { id, text: 'New idea', parent: parentId, children: [], collapsed: false, w: 0, h: 0 }
+    if (parentId === this.rootId) {
+      node.side = side
+      node.color = this.nextColor++
+    }
     this.nodes.set(id, node)
     this.measure(node)
     parent.children.push(id)
@@ -150,7 +187,7 @@ export class MindMapScene implements Scene<MindHit> {
     const n = this.nodes.get(id)!
     if (!n.parent) return this.addChild(id)
     const parent = this.nodes.get(n.parent)!
-    const newId = this.addChild(n.parent)
+    const newId = this.addChild(n.parent, n.side ?? 1)
     // Insert right after the current node rather than at the end.
     parent.children.splice(parent.children.indexOf(newId), 1)
     parent.children.splice(parent.children.indexOf(id) + 1, 0, newId)
@@ -198,6 +235,33 @@ export class MindMapScene implements Scene<MindHit> {
     p.children.push(id)
     p.collapsed = false
     n.parent = newParent
+    if (newParent === this.rootId) n.color ??= this.nextColor++
+  }
+
+  /**
+   * Puts a first-level branch on the side of the root where it was dropped, and in the order it was
+   * dropped among the branches on that side.
+   */
+  private placeAroundRoot(id: string) {
+    const h = this.orientation === 'horizontal'
+    const center = (x: string) => {
+      const r = this.rect(x)
+      return h ? { along: r.x + r.w / 2, across: r.y + r.h / 2 } : { along: r.y + r.h / 2, across: r.x + r.w / 2 }
+    }
+    const root = this.nodes.get(this.rootId)!
+    const n = this.nodes.get(id)!
+    const side = center(id).along < center(this.rootId).along ? -1 : 1
+    n.side = side
+    root.children.splice(root.children.indexOf(id), 1)
+    const across = center(id).across
+    const sameSide = root.children.filter((c) => (this.nodes.get(c)!.side ?? 1) === side)
+    const before = sameSide.find((c) => center(c).across > across)
+    const index = before
+      ? root.children.indexOf(before)
+      : sameSide.length
+        ? root.children.indexOf(sameSide[sameSide.length - 1]) + 1
+        : root.children.length
+    root.children.splice(index, 0, id)
   }
 
   // --- Scene ---
@@ -233,12 +297,18 @@ export class MindMapScene implements Scene<MindHit> {
     const k = 1 / this.zoom
     const h = this.orientation === 'horizontal'
     // Out along the flow: collapse "–" (when it has children and isn't the root), then "+".
-    const exit = h ? { x: r.x + r.w, y: r.y + r.h / 2 } : { x: r.x + r.w / 2, y: r.y + r.h }
-    const step = (i: number) => (h ? { x: exit.x + (14 + i * 24) * k, y: exit.y } : { x: exit.x, y: exit.y + (14 + i * 24) * k })
+    const step = (i: number, dir: 1 | -1) => this.outward(r, dir, 14 + i * 24)
     const out: { hit: MindHit; c: Vec }[] = []
+    if (!n.parent) {
+      // The root can grow either way.
+      out.push({ hit: { kind: 'add-child', id, side: 1 }, c: step(0, 1) })
+      out.push({ hit: { kind: 'add-child', id, side: -1 }, c: step(0, -1) })
+      return out
+    }
+    const dir = this.dir(id)
     let i = 0
-    if (this.canCollapse(id) && !n.collapsed) out.push({ hit: { kind: 'collapse', id }, c: step(i++) })
-    if (!n.collapsed) out.push({ hit: { kind: 'add-child', id }, c: step(i) })
+    if (this.canCollapse(id) && !n.collapsed) out.push({ hit: { kind: 'collapse', id }, c: step(i++, dir) })
+    if (!n.collapsed) out.push({ hit: { kind: 'add-child', id }, c: step(i, dir) })
     // Siblings go across the flow: below in the horizontal layout, to the right in the vertical one.
     if (n.parent)
       out.push({
@@ -248,15 +318,20 @@ export class MindMapScene implements Scene<MindHit> {
     return out
   }
 
+  /** A point `dist` screen pixels out from the middle of the node's side facing `dir`. */
+  private outward(r: Rect, dir: 1 | -1, dist: number): Vec {
+    const d = (dist / this.zoom) * dir
+    return this.orientation === 'horizontal'
+      ? { x: (dir === 1 ? r.x + r.w : r.x) + d, y: r.y + r.h / 2 }
+      : { x: r.x + r.w / 2, y: (dir === 1 ? r.y + r.h : r.y) + d }
+  }
+
   /** "+N" badges on collapsed nodes, shown whether or not they are selected. */
   private badges(): { hit: MindHit; c: Vec; count: number }[] {
-    const k = 1 / this.zoom
     return [...this.target.keys()]
       .filter((id) => this.nodes.get(id)!.collapsed)
       .map((id) => {
-        const r = this.rect(id)
-        const c =
-          this.orientation === 'horizontal' ? { x: r.x + r.w + 14 * k, y: r.y + r.h / 2 } : { x: r.x + r.w / 2, y: r.y + r.h + 14 * k }
+        const c = this.outward(this.rect(id), this.dir(id), 14)
         return { hit: { kind: 'expand', id } as MindHit, c, count: this.countDescendants(id) }
       })
   }
@@ -283,7 +358,10 @@ export class MindMapScene implements Scene<MindHit> {
   onDragStart(hit: MindHit) {
     if (hit.kind !== 'node') return
     this.selected = hit.id
-    this.drag = { id: hit.id, offset: { x: 0, y: 0 }, moved: 0, dropTarget: null }
+    const base = new Map<string, Vec>()
+    for (const [id, p] of this.target) if (this.isInSubtree(id, hit.id)) base.set(id, { ...p })
+    const side = this.branch(hit.id)?.side ?? 1
+    this.drag = { id: hit.id, offset: { x: 0, y: 0 }, moved: 0, dropTarget: null, side, base }
     this.onChange?.()
   }
 
@@ -303,6 +381,7 @@ export class MindMapScene implements Scene<MindHit> {
     }
     // Any other node carries its branch along; dropping it on another node moves the branch there.
     g.offset = { x: g.offset.x + d.x, y: g.offset.y + d.y }
+    this.followSide(g)
     g.dropTarget = null
     for (const id of [...this.target.keys()].reverse()) {
       if (this.isInSubtree(id, g.id)) continue
@@ -313,13 +392,37 @@ export class MindMapScene implements Scene<MindHit> {
     }
   }
 
+  /**
+   * When the dragged node crosses to the other side of its parent, its whole branch flips over
+   * with it, live: the children glide to their mirrored places and the connectors turn around.
+   * On drop, the layout then settles everything for real.
+   */
+  private followSide(g: NonNullable<MindMapScene['drag']>) {
+    const parent = this.nodes.get(g.id)!.parent!
+    const side: 1 | -1 = this.alongCenter(this.rect(g.id)) >= this.alongCenter(this.rect(parent)) ? 1 : -1
+    if (side === g.side) return
+    g.side = side
+    const original = this.branch(g.id)?.side ?? 1
+    const h = this.orientation === 'horizontal'
+    const self = this.nodes.get(g.id)!
+    const own = g.base.get(g.id)!
+    const mid = h ? own.x + self.w / 2 : own.y + self.h / 2
+    for (const [id, p] of g.base) {
+      if (id === g.id) continue
+      const n = this.nodes.get(id)!
+      // Mirror across the dragged node's center, along the flow.
+      const flipped = h ? { x: 2 * mid - p.x - n.w, y: p.y } : { x: p.x, y: 2 * mid - p.y - n.h }
+      this.target.set(id, side === original ? { ...p } : flipped)
+    }
+  }
+
   onDragEnd(hit: MindHit) {
     const g = this.drag
     this.drag = null
     const clicked = !g || g.moved * this.zoom < 4
     if (hit.kind !== 'node') {
       if (!clicked) return
-      if (hit.kind === 'add-child') this.onEditRequest?.(this.addChild(hit.id))
+      if (hit.kind === 'add-child') this.onEditRequest?.(this.addChild(hit.id, hit.side))
       else if (hit.kind === 'add-sibling') this.onEditRequest?.(this.addSibling(hit.id))
       else if (hit.kind === 'collapse') this.setCollapsed(hit.id, true)
       else if (hit.kind === 'expand') {
@@ -336,7 +439,10 @@ export class MindMapScene implements Scene<MindHit> {
       q.x += g.offset.x
       q.y += g.offset.y
     }
-    if (g.dropTarget && g.dropTarget !== this.nodes.get(g.id)!.parent) this.reparent(g.id, g.dropTarget)
+    const n = this.nodes.get(g.id)!
+    if (g.dropTarget && g.dropTarget !== n.parent) this.reparent(g.id, g.dropTarget)
+    // A branch of the root, dropped on the root or on empty canvas, takes the side it was dropped on.
+    if (n.parent === this.rootId && (!g.dropTarget || g.dropTarget === this.rootId)) this.placeAroundRoot(g.id)
     this.relayout()
   }
 
@@ -458,8 +564,11 @@ export class MindMapScene implements Scene<MindHit> {
     const a = this.rect(from)
     const b = this.rect(to)
     const h = this.orientation === 'horizontal'
-    const p0 = h ? { x: a.x + a.w, y: a.y + a.h / 2 } : { x: a.x + a.w / 2, y: a.y + a.h }
-    const p3 = h ? { x: b.x, y: b.y + b.h / 2 } : { x: b.x + b.w / 2, y: b.y }
+    // Out of the parent's side facing the branch, into the child's side facing the parent. While a
+    // branch is dragged, it faces whichever side of its parent it's on (see `followSide`).
+    const fwd = this.dir(to) === 1
+    const p0 = h ? { x: fwd ? a.x + a.w : a.x, y: a.y + a.h / 2 } : { x: a.x + a.w / 2, y: fwd ? a.y + a.h : a.y }
+    const p3 = h ? { x: fwd ? b.x : b.x + b.w, y: b.y + b.h / 2 } : { x: b.x + b.w / 2, y: fwd ? b.y : b.y + b.h }
     // Control points halfway along the flow give the smooth "S"; it's straight when aligned.
     const m = h ? (p0.x + p3.x) / 2 : (p0.y + p3.y) / 2
     const c1 = h ? { x: m, y: p0.y } : { x: p0.x, y: m }
@@ -491,7 +600,9 @@ export class MindMapScene implements Scene<MindHit> {
     const k = 1 / zoom
     const r = BUTTON_R * k
     const color = hit.kind === 'collapse' ? this.color(hit.id, palette) : SELECTION
-    const hovered = this.hovered?.kind === hit.kind && this.hovered.id === hit.id
+    const hv = this.hovered
+    const hovered =
+      hv?.kind === hit.kind && hv.id === hit.id && (hv.kind !== 'add-child' || hit.kind !== 'add-child' || hv.side === hit.side)
     ctx.fillStyle = hovered ? color : palette.dark ? '#1b1e2b' : '#ffffff'
     ctx.strokeStyle = color
     ctx.lineWidth = 2 * k

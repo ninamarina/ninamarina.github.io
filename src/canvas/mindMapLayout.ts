@@ -8,6 +8,9 @@ import type { Vec } from './geometry'
  * bigger. Children are stacked inside their parent's band and the parent sits centered on them, so
  * branches never overlap and each parent lines up with the middle of its children.
  * Along the flow, a child starts a fixed gap after its parent ends.
+ *
+ * The root's children can hang on either side of it (`side`: 1 = right / below, -1 = left / above);
+ * each side is stacked on its own, centered on the root, and everything below inherits its side.
  */
 
 export type Orientation = 'horizontal' | 'vertical'
@@ -18,6 +21,8 @@ export interface LayoutNode {
   collapsed: boolean
   w: number
   h: number
+  /** For the root's children: which side of the root the branch grows to. Defaults to 1. */
+  side?: 1 | -1
 }
 
 export const LAYOUT = {
@@ -51,21 +56,34 @@ export function layoutMindMap(
   }
 
   const out = new Map<string, Vec>()
-  // `start` is where this node begins along the flow; `mid` is the center of its band across it.
-  const place = (n: LayoutNode, start: number, mid: number) => {
-    out.set(n.id, horizontal ? { x: start, y: mid - n.h / 2 } : { x: mid - n.w / 2, y: start })
-    const kids = visibleChildren(n)
+  const at = (n: LayoutNode, start: number, mid: number): Vec =>
+    horizontal ? { x: start, y: mid - n.h / 2 } : { x: mid - n.w / 2, y: start }
+
+  // Stacks `kids` across the flow, centered on `mid`. `edge` is the side of their parent they grow
+  // from, and `dir` which way they grow.
+  const placeKids = (kids: LayoutNode[], edge: number, mid: number, dir: 1 | -1) => {
     const total = kids.reduce((sum, k) => sum + band.get(k.id)!, 0) + siblingGap * Math.max(0, kids.length - 1)
     let cursor = mid - total / 2
     for (const k of kids) {
       const b = band.get(k.id)!
-      place(k, start + along(n) + levelGap, cursor + b / 2)
+      place(k, dir === 1 ? edge + levelGap : edge - levelGap, cursor + b / 2, dir)
       cursor += b + siblingGap
     }
+  }
+  // `edge` is the node's side nearest its parent.
+  const place = (n: LayoutNode, edge: number, mid: number, dir: 1 | -1) => {
+    const start = dir === 1 ? edge : edge - along(n)
+    out.set(n.id, at(n, start, mid))
+    placeKids(visibleChildren(n), dir === 1 ? start + along(n) : start, mid, dir)
   }
 
   const root = nodes.get(rootId)!
   measure(root)
-  place(root, horizontal ? rootPos.x : rootPos.y, horizontal ? rootPos.y + root.h / 2 : rootPos.x + root.w / 2)
+  const start = horizontal ? rootPos.x : rootPos.y
+  const mid = horizontal ? rootPos.y + root.h / 2 : rootPos.x + root.w / 2
+  out.set(root.id, at(root, start, mid))
+  const kids = visibleChildren(root)
+  placeKids(kids.filter((k) => (k.side ?? 1) === 1), start + along(root), mid, 1)
+  placeKids(kids.filter((k) => k.side === -1), start, mid, -1)
   return out
 }

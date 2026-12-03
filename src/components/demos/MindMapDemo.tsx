@@ -13,11 +13,11 @@ export function MindMapDemo({ variant = 'dialog' }: { variant?: 'dialog' | 'card
   return (
     <DemoShell
       variant={variant}
-      label="Interactive mind map. Select a node, then press Tab to add a child, Enter to add a sibling, F2 to rename, Delete to remove it, and Escape to deselect. Drag a node onto another to move its branch. Arrow keys pan, plus and minus zoom."
+      label="Interactive mind map. Select a node, then press Tab to add a child, Enter to add a sibling, F2 to rename, Delete to remove it, and Escape to deselect. Drag a node onto another to move its branch, or a first-level branch across the root to move it to the other side. Arrow keys pan, plus and minus zoom."
       hint={
         variant === 'card'
           ? `Click a node · Tab adds a child · ${isMac ? '⌘' : 'Ctrl'} + scroll to zoom`
-          : 'Select a node · Tab adds a child · Enter a sibling · double-click to rename · drag onto another node to move a branch'
+          : 'Select a node · Tab adds a child · Enter a sibling · double-click to rename · drag a branch onto a node, or across the root'
       }
       createScene={() => {
         const scene = new MindMapScene(sampleMindMap)
