@@ -73,7 +73,7 @@ export class CanvasEngine<Hit = unknown> {
   constructor(
     canvas: HTMLCanvasElement,
     scene: Scene<Hit>,
-    { minZoom = 0.25, maxZoom = 3, fitPadding = 40, onZoomChange }: EngineOptions = {},
+    { minZoom = 0.06, maxZoom = 3, fitPadding = 40, onZoomChange }: EngineOptions = {},
   ) {
     this.canvas = canvas
     this.scene = scene
