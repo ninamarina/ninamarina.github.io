@@ -1,0 +1,141 @@
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useRef, type RefObject } from 'react'
+import { accents, type Project } from '../data/content'
+import { DemoPreview } from './DemoPreview'
+
+export function ProjectDialog({ project, onClose }: { project: Project | null; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!project) return
+    const previous = document.activeElement as HTMLElement | null
+    closeRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+      previous?.focus()
+    }
+  }, [project, onClose])
+
+  return (
+    <AnimatePresence>
+      {project && (
+        <motion.div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-title"
+            initial={{ opacity: 0, y: 40, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 40, scale: 0.98 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl sm:rounded-3xl sm:p-8"
+          >
+            <DialogBody project={project} closeRef={closeRef} onClose={onClose} />
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+function DialogBody({
+  project: p,
+  closeRef,
+  onClose,
+}: {
+  project: Project
+  closeRef: RefObject<HTMLButtonElement | null>
+  onClose: () => void
+}) {
+  const a = accents[p.accent]
+  return (
+    <>
+      <div className="flex items-start gap-4">
+        <div>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-zinc-400">
+            <span className={`size-1.5 rounded-full ${a.dot}`} />
+            <span className="font-medium text-zinc-200">{p.company}</span>· {p.team} · {p.period}
+          </p>
+          <h2 id="project-title" className="mt-2 text-2xl font-bold text-white sm:text-3xl">
+            {p.title}
+          </h2>
+        </div>
+        <button
+          ref={closeRef}
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="ml-auto grid size-9 shrink-0 place-items-center rounded-full border border-white/10 text-zinc-400 transition hover:text-white"
+        >
+          ✕
+        </button>
+      </div>
+
+      <p className="mt-4 leading-relaxed text-zinc-300">{p.summary}</p>
+
+      {p.demo && (
+        <div className="mt-6">
+          <div className="h-60">
+            <DemoPreview kind={p.demo.kind} />
+          </div>
+          <p className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
+            <span
+              className={`rounded-full px-2 py-0.5 ${
+                p.demo.status === 'live' ? 'bg-emerald-400/10 text-emerald-300' : 'bg-white/5 text-zinc-400'
+              }`}
+            >
+              {p.demo.status === 'live' ? 'Live demo' : 'Interactive demo coming soon'}
+            </span>
+            {p.demo.label}
+          </p>
+        </div>
+      )}
+
+      <h3 className="mt-8 font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">What I did</h3>
+      <ul className="mt-3 space-y-2.5">
+        {p.highlights.map((h) => (
+          <li key={h} className="flex gap-3 text-zinc-300">
+            <span className={`mt-2 size-1.5 shrink-0 rounded-full ${a.dot}`} />
+            <span className="leading-relaxed">{h}</span>
+          </li>
+        ))}
+      </ul>
+
+      <h3 className="mt-8 font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">Stack</h3>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {p.stack.map((s) => (
+          <span key={s} className={`rounded-full px-2.5 py-0.5 text-xs ring-1 ${a.chip}`}>
+            {s}
+          </span>
+        ))}
+      </div>
+
+      {p.links && (
+        <div className="mt-8 flex flex-wrap gap-3">
+          {p.links.map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-xl border border-white/10 px-4 py-2 text-sm text-white transition hover:border-white/30"
+            >
+              {l.label} ↗
+            </a>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}

@@ -1,0 +1,122 @@
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { useEffect, useRef } from 'react'
+
+// Everything about Mili, the cat. Easter eggs only — nothing here is linked from the main navigation.
+
+const miliPhotos = [
+  { src: '/images/mili-1.webp', w: 640, h: 448, caption: 'sunbathing ☀️', alt: 'Mili stretched out on warm stone tiles' },
+  { src: '/images/mili-2.webp', w: 304, h: 640, caption: 'window supervisor', alt: 'Mili sitting on a sunny windowsill' },
+  { src: '/images/mili-3.webp', w: 622, h: 640, caption: 'do not disturb', alt: 'Mili lying down, looking over her shoulder' },
+  { src: '/images/mili-4.webp', w: 640, h: 621, caption: 'loaf mode 🍞', alt: 'Mili sitting like a loaf on a grey armchair' },
+  { src: '/images/mili-5.webp', w: 640, h: 536, caption: 'balcony patrol', alt: 'Mili walking along the balcony, tail up' },
+]
+
+/** Opened from the ⌘K menu by searching "cat" or "Mili". */
+export function MiliGallery({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const areaRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="fixed inset-0 z-50 overflow-y-auto bg-ink-950/90 backdrop-blur-md"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mili-title"
+        >
+          <div ref={areaRef} className="mx-auto flex min-h-full max-w-5xl flex-col items-center px-6 py-16">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              autoFocus
+              className="fixed top-5 right-5 grid size-10 place-items-center rounded-full border border-white/10 bg-ink-900 text-zinc-300 transition hover:text-white"
+            >
+              ✕
+            </button>
+            <motion.h2
+              id="mili-title"
+              initial={{ y: 12, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              className="font-hand text-6xl text-amber-200"
+            >
+              Meet Mili 🐾
+            </motion.h2>
+            <p className="mt-3 text-center text-zinc-400">
+              Chief Napping Officer. Has reviewed every line of code I wrote from home. You found her!
+            </p>
+            <p className="mt-1 font-mono text-xs text-zinc-600">(drag her around — she doesn't mind)</p>
+            <div className="mt-10 flex flex-wrap items-end justify-center gap-x-6 gap-y-10" onClick={(e) => e.stopPropagation()}>
+              {miliPhotos.map((p, i) => (
+                <motion.figure
+                  key={p.src}
+                  drag
+                  dragConstraints={areaRef}
+                  dragElastic={0.2}
+                  whileDrag={{ scale: 1.08, zIndex: 10 }}
+                  whileHover={{ y: -6, rotate: i % 2 ? 2 : -2 }}
+                  initial={{ opacity: 0, y: 40, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: 0.1 + i * 0.08, type: 'spring', damping: 18 }}
+                  className="flex w-36 cursor-grab touch-none flex-col items-center select-none active:cursor-grabbing sm:w-40"
+                >
+                  <img
+                    src={p.src}
+                    alt={p.alt}
+                    width={p.w}
+                    height={p.h}
+                    draggable={false}
+                    className="pointer-events-none h-44 w-full object-contain object-bottom drop-shadow-[0_12px_20px_rgba(0,0,0,0.6)] sm:h-52"
+                  />
+                  <figcaption className="font-hand mt-2 text-2xl text-zinc-200">{p.caption}</figcaption>
+                </motion.figure>
+              ))}
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/** Mili strolls across the bottom of the screen. Triggered by the Konami code. */
+export function MiliWalk({ active, onDone }: { active: boolean; onDone: () => void }) {
+  const reduce = useReducedMotion()
+  return (
+    <AnimatePresence>
+      {active && (
+        <motion.div
+          aria-live="polite"
+          className="pointer-events-none fixed bottom-0 left-0 z-50"
+          initial={reduce ? { opacity: 0, x: '40vw' } : { x: '100vw' }}
+          animate={reduce ? { opacity: [0, 1, 1, 0], x: '40vw' } : { x: '-260px' }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduce ? 3 : 8, ease: 'linear' }}
+          onAnimationComplete={onDone}
+        >
+          <motion.div
+            className="relative"
+            animate={reduce ? undefined : { y: [0, -5, 0] }}
+            transition={{ duration: 0.45, repeat: Infinity }}
+          >
+            <span className="font-hand absolute -top-8 left-2 rounded-full bg-white px-3 py-0.5 text-xl whitespace-nowrap text-stone-800 shadow-lg">
+              mrrp? 🐾
+            </span>
+            <img src="/images/mili-5.webp" alt="Mili walking across the page" width={640} height={536} className="h-40 w-auto drop-shadow-[0_8px_12px_rgba(0,0,0,0.6)]" />
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}

@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-hand: "Caveat", "Comic Sans MS", cursive;
+  --color-ink-950: #07080d;
+  --color-ink-900: #0d0f17;
+  --color-ink-800: #141724;
+  --color-ink-700: #1e2233;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--color-ink-950);
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-ink-950 font-sans text-zinc-300 antialiased;
+}
+
+::selection {
+  @apply bg-violet-500/40 text-white;
+}
+
+.bg-dots {
+  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.text-gradient {
+  @apply bg-gradient-to-r from-violet-300 via-sky-300 to-emerald-300 bg-clip-text text-transparent;
+}
+
+@keyframes dash {
+  to { stroke-dashoffset: -24; }
+}
+.animate-dash {
+  animation: dash 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .animate-dash, .animate-pulse { animation: none; }
+}
