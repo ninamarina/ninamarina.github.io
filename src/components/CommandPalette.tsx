@@ -1,6 +1,7 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { profile, projects } from '../data/content'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 import type { ThemePreference } from '../hooks/useTheme'
 
 interface Command {
@@ -36,6 +37,9 @@ function PaletteBody({ onClose, onOpenProject, onOpenMili, theme, onThemeChange 
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  // Let go as soon as it starts closing, so it never fights a modal opened from it (e.g. Mili).
+  useFocusTrap(dialogRef, useIsPresent())
 
   const commands = useMemo<Command[]>(
     () => [
@@ -122,6 +126,7 @@ function PaletteBody({ onClose, onOpenProject, onOpenMili, theme, onThemeChange 
           onClick={onClose}
         >
           <motion.div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label="Search the portfolio"

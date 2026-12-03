@@ -1,11 +1,14 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, type RefObject } from 'react'
 import { accents, liveDemoKinds, type Project } from '../data/content'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 import { DemoPreview } from './DemoPreview'
 import { LiveDemo } from './demos/LiveDemo'
 
 export function ProjectDialog({ project, onClose }: { project: Project | null; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useFocusTrap(dialogRef, !!project)
 
   useEffect(() => {
     if (!project) return
@@ -32,6 +35,7 @@ export function ProjectDialog({ project, onClose }: { project: Project | null; o
           onClick={onClose}
         >
           <motion.div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="project-title"

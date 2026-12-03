@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useFocusTrap } from '../hooks/useFocusTrap'
 import { asset } from '../lib/asset'
 
 // Everything about Mili, the cat. Easter eggs only — nothing here is linked from the main navigation.
@@ -15,6 +16,8 @@ const miliPhotos = [
 /** Opened from the ⌘K menu by searching "cat" or "Mili". */
 export function MiliGallery({ open, onClose }: { open: boolean; onClose: () => void }) {
   const areaRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useFocusTrap(dialogRef, open)
 
   useEffect(() => {
     if (!open) return
@@ -32,6 +35,7 @@ export function MiliGallery({ open, onClose }: { open: boolean; onClose: () => v
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="mili-title"
