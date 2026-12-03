@@ -40,6 +40,14 @@ export interface EngineOptions {
   /** Space kept around content when fitting it in view, in screen pixels. */
   fitPadding?: number
   onZoomChange?: (zoom: number) => void
+  /**
+   * 'scroll': any scroll zooms (a full-screen or focused canvas).
+   * 'modifier': only ⌘/Ctrl + scroll or a trackpad pinch zooms; a plain scroll is left to the page,
+   * so a canvas embedded in a page never traps someone scrolling past it.
+   */
+  wheelZoom?: 'scroll' | 'modifier'
+  /** Called when a plain scroll was left to the page in 'modifier' mode (to show a hint). */
+  onScrollPassThrough?: () => void
 }
 
 /**
@@ -104,6 +112,8 @@ export class CanvasEngine<Hit = unknown> {
   private readonly maxZoom: number
   private readonly fitPadding: number
   private readonly onZoomChange?: (zoom: number) => void
+  private readonly wheelZoom: 'scroll' | 'modifier'
+  private readonly onScrollPassThrough?: () => void
 
   private canvas: HTMLCanvasElement
   private scene: Scene<Hit>
@@ -111,7 +121,7 @@ export class CanvasEngine<Hit = unknown> {
   constructor(
     canvas: HTMLCanvasElement,
     scene: Scene<Hit>,
-    { minZoom = 0.06, maxZoom = 4, fitPadding = 40, onZoomChange }: EngineOptions = {},
+    { minZoom = 0.06, maxZoom = 4, fitPadding = 40, onZoomChange, wheelZoom = 'scroll', onScrollPassThrough }: EngineOptions = {},
   ) {
     this.canvas = canvas
     this.scene = scene
@@ -120,6 +130,8 @@ export class CanvasEngine<Hit = unknown> {
     this.maxZoom = maxZoom
     this.fitPadding = fitPadding
     this.onZoomChange = onZoomChange
+    this.wheelZoom = wheelZoom
+    this.onScrollPassThrough = onScrollPassThrough
     this.readPalette()
 
     const ro = new ResizeObserver(() => this.resize())
@@ -418,11 +430,18 @@ export class CanvasEngine<Hit = unknown> {
   }
 
   private onWheel(e: WheelEvent) {
+    const modified = e.ctrlKey || e.metaKey
+    if (this.wheelZoom === 'modifier' && !modified) {
+      this.onScrollPassThrough?.()
+      return // let the page scroll
+    }
     e.preventDefault()
     cancelAnimationFrame(this.tween)
     const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.size.h : 1
-    // A trackpad pinch arrives as ctrl+wheel with small deltas, so it gets a higher sensitivity.
-    const sensitivity = e.ctrlKey ? WHEEL_ZOOM.pinchSensitivity : WHEEL_ZOOM.mouseSensitivity
+    // A trackpad pinch arrives as ctrl+wheel with small pixel deltas, so it gets a higher sensitivity;
+    // ⌘/Ctrl + a mouse wheel sends big notches and keeps the mouse sensitivity.
+    const pinch = e.ctrlKey && e.deltaMode === 0 && Math.abs(e.deltaY) < 50
+    const sensitivity = pinch ? WHEEL_ZOOM.pinchSensitivity : WHEEL_ZOOM.mouseSensitivity
     const step = -e.deltaY * scale * sensitivity // zoom change in log space, before acceleration
     if (!step) return
 

@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { accents, projects, type Project } from '../data/content'
 import { DemoPreview } from './DemoPreview'
+import { CanvasDemo } from './demos/CanvasDemo'
 
 const sizeClasses: Record<Project['size'], string> = {
   lg: 'md:col-span-4 md:row-span-2',
@@ -28,21 +29,29 @@ export function Projects({ onOpen }: { onOpen: (id: string) => void }) {
 function ProjectCard({ project: p, index, onOpen }: { project: Project; index: number; onOpen: (id: string) => void }) {
   const a = accents[p.accent]
   const showPreview = p.demo && p.size !== 'sm'
+  // A live canvas demo plays right on the card; other demos show a static preview.
+  const liveCanvas = p.demo?.kind === 'canvas' && p.demo.status === 'live'
   return (
-    <motion.button
-      type="button"
-      onClick={() => onOpen(p.id)}
+    <motion.div
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-60px' }}
       transition={{ duration: 0.5, delay: (index % 3) * 0.06 }}
-      className={`group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-surface/70 p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 ${a.border} ${sizeClasses[p.size]}`}
+      className={`group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-surface/70 p-5 text-left transition-colors has-[>button:focus-visible]:outline-2 has-[>button:focus-visible]:outline-offset-2 has-[>button:focus-visible]:outline-sky-400 ${a.border} ${sizeClasses[p.size]}`}
     >
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute -top-24 -right-24 size-64 rounded-full bg-gradient-to-br ${a.glow} to-transparent opacity-60 blur-2xl transition-opacity group-hover:opacity-100`}
       />
-      <div className="relative flex items-center gap-2 text-xs text-muted">
+      {/* The whole card opens the case study: this button sits underneath everything, and the content
+          lets clicks through to it — except a live demo, which keeps its own clicks and drags. */}
+      <button
+        type="button"
+        onClick={() => onOpen(p.id)}
+        aria-label={`${p.title}: open case study`}
+        className="absolute inset-0 cursor-pointer rounded-3xl focus:outline-none"
+      />
+      <div className="pointer-events-none relative flex items-center gap-2 text-xs text-muted">
         <span className={`size-1.5 rounded-full ${a.dot}`} />
         <span className="font-medium text-fg-2">{p.company}</span>
         <span>·</span>
@@ -51,28 +60,28 @@ function ProjectCard({ project: p, index, onOpen }: { project: Project; index: n
           <span className={`ml-1 rounded-full px-2 py-0.5 ring-1 ${a.chip}`}>{p.role}</span>
         )}
       </div>
-      <h3 className="relative mt-3 text-lg font-bold leading-snug text-fg sm:text-xl">{p.title}</h3>
-      <p className={`relative mt-2 text-sm leading-relaxed text-muted ${p.size === 'sm' ? 'line-clamp-3' : ''}`}>
+      <h3 className="pointer-events-none relative mt-3 text-lg font-bold leading-snug text-fg sm:text-xl">{p.title}</h3>
+      <p className={`pointer-events-none relative mt-2 text-sm leading-relaxed text-muted ${p.size === 'sm' ? 'line-clamp-3' : ''}`}>
         {p.summary}
       </p>
 
       {showPreview && p.demo && (
-        <div className="relative mt-5 flex-1">
-          <DemoPreview kind={p.demo.kind} />
+        <div className={`pointer-events-none relative mt-5 flex-1 ${liveCanvas ? 'min-h-80' : ''}`}>
+          {liveCanvas ? <CanvasDemo variant="card" /> : <DemoPreview kind={p.demo.kind} />}
         </div>
       )}
 
-      <div className="relative mt-5 flex flex-wrap items-center gap-1.5">
+      <div className="pointer-events-none relative mt-5 flex flex-wrap items-center gap-1.5">
         {p.stack.slice(0, p.size === 'sm' ? 3 : 5).map((s) => (
           <span key={s} className={`rounded-full px-2.5 py-0.5 text-[11px] ring-1 ${a.chip}`}>
             {s}
           </span>
         ))}
-        <span className={`ml-auto text-xs font-medium ${a.text} opacity-0 transition-opacity group-hover:opacity-100`}>
+        <span className={`ml-auto text-xs font-medium ${a.text} opacity-0 transition-opacity group-hover:opacity-100 group-has-[>button:focus-visible]:opacity-100`}>
           Case study →
         </span>
       </div>
-    </motion.button>
+    </motion.div>
   )
 }
 
