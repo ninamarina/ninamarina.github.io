@@ -102,7 +102,7 @@ export const projects: Project[] = [
     stack: ['React', 'TypeScript', 'Canvas 2D', 'Linear algebra', 'Cucumber.js'],
     accent: 'amber',
     size: 'lg',
-    demo: { kind: 'canvas', label: 'Drag stickies, pan, zoom and watch connectors re-route', status: 'soon' },
+    demo: { kind: 'canvas', label: 'Drag a sticky into a line’s way and watch the connector re-route around it', status: 'live' },
     links: [{ label: 'mural.co', href: 'https://www.mural.co' }],
   },
   {
@@ -122,7 +122,7 @@ export const projects: Project[] = [
     stack: ['React', 'TypeScript', 'Canvas 2D'],
     accent: 'rose',
     size: 'md',
-    demo: { kind: 'mindmap', label: 'Turn stickies into an auto-laid-out mind map', status: 'soon' },
+    demo: { kind: 'mindmap', label: 'Build a mind map with Tab and Enter and watch it re-layout', status: 'soon' },
   },
   {
     id: 'kpi',

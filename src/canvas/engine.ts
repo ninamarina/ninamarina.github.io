@@ -1,0 +1,354 @@
+import { clamp, type Rect, type Vec } from './geometry'
+
+/** Colors read from the site's theme tokens, so the canvas follows light/dark mode. */
+export interface Palette {
+  surface: string
+  dot: string
+  fg: string
+  muted: string
+  line: string
+  dark: boolean
+}
+
+export interface DrawEnv {
+  zoom: number
+  palette: Palette
+}
+
+/**
+ * What a scene plugs into the engine. The engine owns the camera, input and the render loop;
+ * the scene owns its content, how it's drawn, and what dragging it means.
+ */
+export interface Scene<Hit = unknown> {
+  draw(ctx: CanvasRenderingContext2D, env: DrawEnv): void
+  /** Topmost draggable thing under a world point, or null for empty canvas (which pans). */
+  hitTest(p: Vec, zoom: number): Hit | null
+  onDragStart?(hit: Hit, p: Vec): void
+  onDragMove?(hit: Hit, p: Vec, delta: Vec): void
+  onDragEnd?(hit: Hit): void
+  /** A click or tap on empty canvas. */
+  onBackgroundClick?(): void
+  cursor?(hit: Hit | null): string
+  contentBounds(): Rect | null
+}
+
+export interface EngineOptions {
+  minZoom?: number
+  maxZoom?: number
+  /** Space kept around content when fitting it in view, in screen pixels. */
+  fitPadding?: number
+  onZoomChange?: (zoom: number) => void
+}
+
+const DOT_SPACING = 22
+
+export class CanvasEngine<Hit = unknown> {
+  private ctx: CanvasRenderingContext2D
+  /** screen = world * zoom + offset (in CSS pixels). */
+  private zoom = 1
+  private offset: Vec = { x: 0, y: 0 }
+  private size = { w: 0, h: 0 }
+  private dpr = 1
+  private palette!: Palette
+  private frame = 0
+  private tween = 0
+  private fitted = false
+  /** Until the user pans or zooms, resizing keeps everything fitted in view. */
+  private userMoved = false
+  private pointers = new Map<number, Vec>()
+  private gesture:
+    | { kind: 'pan'; last: Vec; moved: number }
+    | { kind: 'drag'; hit: Hit; last: Vec }
+    | { kind: 'pinch'; dist: number; mid: Vec }
+    | null = null
+  private cleanup: (() => void)[] = []
+  private readonly minZoom: number
+  private readonly maxZoom: number
+  private readonly fitPadding: number
+  private readonly onZoomChange?: (zoom: number) => void
+
+  private canvas: HTMLCanvasElement
+  private scene: Scene<Hit>
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    scene: Scene<Hit>,
+    { minZoom = 0.25, maxZoom = 3, fitPadding = 40, onZoomChange }: EngineOptions = {},
+  ) {
+    this.canvas = canvas
+    this.scene = scene
+    this.ctx = canvas.getContext('2d')!
+    this.minZoom = minZoom
+    this.maxZoom = maxZoom
+    this.fitPadding = fitPadding
+    this.onZoomChange = onZoomChange
+    this.readPalette()
+
+    const ro = new ResizeObserver(() => this.resize())
+    ro.observe(canvas)
+    this.cleanup.push(() => ro.disconnect())
+
+    // Re-read colors when the theme toggles (a class on <html>).
+    const mo = new MutationObserver(() => {
+      this.readPalette()
+      this.render()
+    })
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    this.cleanup.push(() => mo.disconnect())
+
+    this.listen('pointerdown', this.onPointerDown)
+    this.listen('pointermove', this.onPointerMove)
+    this.listen('pointerup', this.onPointerUp)
+    this.listen('pointercancel', this.onPointerUp)
+    this.listen('lostpointercapture', this.onPointerUp)
+    this.listen('wheel', this.onWheel, { passive: false })
+    this.listen('keydown', this.onKeyDown)
+    this.resize()
+  }
+
+  destroy() {
+    cancelAnimationFrame(this.frame)
+    cancelAnimationFrame(this.tween)
+    this.cleanup.forEach((f) => f())
+  }
+
+  /** Redraw on the next animation frame (coalesced). */
+  render = () => {
+    if (this.frame) return
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0
+      this.draw()
+    })
+  }
+
+  getZoom() {
+    return this.zoom
+  }
+
+  zoomBy(factor: number, around?: Vec) {
+    this.userMoved = true
+    const at = around ?? { x: this.size.w / 2, y: this.size.h / 2 }
+    const next = clamp(this.zoom * factor, this.minZoom, this.maxZoom)
+    // Keep the world point under `at` fixed while zooming.
+    const world = this.toWorld(at)
+    this.setView(next, { x: at.x - world.x * next, y: at.y - world.y * next })
+  }
+
+  /** Centers the content; animated unless the user prefers reduced motion. */
+  zoomToFit(animate = true) {
+    if (animate) this.userMoved = false
+    const b = this.scene.contentBounds()
+    if (!b || !this.size.w || !this.size.h) return
+    const pad = this.fitPadding
+    const zoom = clamp(Math.min((this.size.w - pad * 2) / b.w, (this.size.h - pad * 2) / b.h), this.minZoom, 1.25)
+    const offset = { x: this.size.w / 2 - (b.x + b.w / 2) * zoom, y: this.size.h / 2 - (b.y + b.h / 2) * zoom }
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!animate || reduce) return this.setView(zoom, offset)
+
+    cancelAnimationFrame(this.tween)
+    const from = { zoom: this.zoom, offset: { ...this.offset } }
+    const start = performance.now()
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 350)
+      const e = 1 - Math.pow(1 - t, 3)
+      this.setView(from.zoom + (zoom - from.zoom) * e, {
+        x: from.offset.x + (offset.x - from.offset.x) * e,
+        y: from.offset.y + (offset.y - from.offset.y) * e,
+      })
+      if (t < 1) this.tween = requestAnimationFrame(step)
+    }
+    this.tween = requestAnimationFrame(step)
+  }
+
+  // --- internals ---
+
+  private listen<K extends keyof HTMLElementEventMap>(
+    type: K,
+    fn: (e: HTMLElementEventMap[K]) => void,
+    opts?: AddEventListenerOptions,
+  ) {
+    const handler = fn.bind(this) as EventListener
+    this.canvas.addEventListener(type, handler, opts)
+    this.cleanup.push(() => this.canvas.removeEventListener(type, handler, opts))
+  }
+
+  private setView(zoom: number, offset: Vec) {
+    const changed = zoom !== this.zoom
+    this.zoom = zoom
+    this.offset = offset
+    if (changed) this.onZoomChange?.(zoom)
+    this.render()
+  }
+
+  private toWorld(p: Vec): Vec {
+    return { x: (p.x - this.offset.x) / this.zoom, y: (p.y - this.offset.y) / this.zoom }
+  }
+
+  private local(e: { clientX: number; clientY: number }): Vec {
+    const r = this.canvas.getBoundingClientRect()
+    return { x: e.clientX - r.left, y: e.clientY - r.top }
+  }
+
+  private readPalette() {
+    const css = getComputedStyle(document.documentElement)
+    const v = (name: string) => css.getPropertyValue(name).trim()
+    this.palette = {
+      surface: v('--surface') || '#fff',
+      dot: v('--dot') || 'rgba(0,0,0,.1)',
+      fg: v('--fg') || '#111',
+      muted: v('--muted') || '#666',
+      line: v('--line-strong') || 'rgba(0,0,0,.14)',
+      dark: document.documentElement.classList.contains('dark'),
+    }
+  }
+
+  private resize() {
+    const r = this.canvas.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    const prev = this.size
+    this.dpr = window.devicePixelRatio || 1
+    this.size = { w: r.width, h: r.height }
+    this.canvas.width = Math.round(r.width * this.dpr)
+    this.canvas.height = Math.round(r.height * this.dpr)
+    if (!this.fitted || !this.userMoved) {
+      this.fitted = true
+      this.zoomToFit(false)
+    } else {
+      // Keep what was centered still centered.
+      this.offset = { x: this.offset.x + (r.width - prev.w) / 2, y: this.offset.y + (r.height - prev.h) / 2 }
+    }
+    this.draw()
+  }
+
+  private draw() {
+    const { ctx, dpr, zoom, offset, size, palette } = this
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.fillStyle = palette.surface
+    ctx.fillRect(0, 0, size.w, size.h)
+
+    // Dot grid in screen space; spacing doubles when zoomed out so it never gets noisy.
+    let step = DOT_SPACING * zoom
+    while (step < 14) step *= 2
+    const r = Math.max(0.8, Math.min(1.4, zoom))
+    ctx.fillStyle = palette.dot
+    const ox = ((offset.x % step) + step) % step
+    const oy = ((offset.y % step) + step) % step
+    for (let x = ox; x < size.w; x += step) for (let y = oy; y < size.h; y += step) ctx.fillRect(x - r / 2, y - r / 2, r, r)
+
+    ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * offset.x, dpr * offset.y)
+    this.scene.draw(ctx, { zoom, palette })
+  }
+
+  private onPointerDown(e: PointerEvent) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return
+    this.canvas.focus({ preventScroll: true })
+    this.canvas.setPointerCapture(e.pointerId)
+    cancelAnimationFrame(this.tween)
+    const p = this.local(e)
+    this.pointers.set(e.pointerId, p)
+
+    if (this.pointers.size === 2) {
+      // Second finger: switch to pinch (ending any drag in progress).
+      if (this.gesture?.kind === 'drag') this.scene.onDragEnd?.(this.gesture.hit)
+      const [a, b] = [...this.pointers.values()]
+      this.gesture = { kind: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
+      return
+    }
+    if (this.pointers.size > 2) return
+
+    const world = this.toWorld(p)
+    const hit = this.scene.hitTest(world, this.zoom)
+    if (hit !== null) {
+      this.gesture = { kind: 'drag', hit, last: world }
+      this.scene.onDragStart?.(hit, world)
+      this.canvas.style.cursor = 'grabbing'
+    } else {
+      this.gesture = { kind: 'pan', last: p, moved: 0 }
+      this.canvas.style.cursor = 'grabbing'
+    }
+    this.render()
+  }
+
+  private onPointerMove(e: PointerEvent) {
+    const p = this.local(e)
+    if (!this.pointers.has(e.pointerId)) {
+      // Hover: show what a press would do.
+      const hit = this.scene.hitTest(this.toWorld(p), this.zoom)
+      this.canvas.style.cursor = this.scene.cursor?.(hit) ?? (hit !== null ? 'move' : 'grab')
+      return
+    }
+    this.pointers.set(e.pointerId, p)
+    const g = this.gesture
+    if (!g) return
+
+    if (g.kind === 'pinch') {
+      const [a, b] = [...this.pointers.values()]
+      const dist = Math.hypot(a.x - b.x, a.y - b.y)
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      this.offset = { x: this.offset.x + mid.x - g.mid.x, y: this.offset.y + mid.y - g.mid.y }
+      if (g.dist > 0) this.zoomBy(dist / g.dist, mid)
+      else this.render()
+      g.dist = dist
+      g.mid = mid
+    } else if (g.kind === 'pan') {
+      if (g.moved > 3) this.userMoved = true
+      g.moved += Math.abs(p.x - g.last.x) + Math.abs(p.y - g.last.y)
+      this.setView(this.zoom, { x: this.offset.x + p.x - g.last.x, y: this.offset.y + p.y - g.last.y })
+      g.last = p
+    } else {
+      const world = this.toWorld(p)
+      this.scene.onDragMove?.(g.hit, world, { x: world.x - g.last.x, y: world.y - g.last.y })
+      g.last = world
+      this.render()
+    }
+  }
+
+  private onPointerUp(e: PointerEvent) {
+    if (!this.pointers.delete(e.pointerId)) return
+    const g = this.gesture
+    if (g?.kind === 'drag') this.scene.onDragEnd?.(g.hit)
+    if (g?.kind === 'pan' && g.moved < 4) this.scene.onBackgroundClick?.()
+    // Lifting one finger of a pinch ends the gesture; the other finger doesn't start a pan.
+    this.gesture = null
+    if (!this.pointers.size) {
+      const hit = this.scene.hitTest(this.toWorld(this.local(e)), this.zoom)
+      this.canvas.style.cursor = this.scene.cursor?.(hit) ?? (hit !== null ? 'move' : 'grab')
+    }
+    this.render()
+  }
+
+  private onWheel(e: WheelEvent) {
+    e.preventDefault()
+    cancelAnimationFrame(this.tween)
+    const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.size.h : 1
+    if (e.ctrlKey || e.metaKey) {
+      // Trackpad pinch arrives as ctrl+wheel; ⌘/Ctrl+wheel zooms with a mouse.
+      this.zoomBy(Math.exp(-e.deltaY * scale * 0.01), this.local(e))
+    } else {
+      this.userMoved = true
+      this.setView(this.zoom, { x: this.offset.x - e.deltaX * scale, y: this.offset.y - e.deltaY * scale })
+    }
+  }
+
+  private onKeyDown(e: KeyboardEvent) {
+    const pan = (dx: number, dy: number) => {
+      this.userMoved = true
+      this.setView(this.zoom, { x: this.offset.x + dx, y: this.offset.y + dy })
+    }
+    const keys: Record<string, () => void> = {
+      ArrowLeft: () => pan(60, 0),
+      ArrowRight: () => pan(-60, 0),
+      ArrowUp: () => pan(0, 60),
+      ArrowDown: () => pan(0, -60),
+      '+': () => this.zoomBy(1.2),
+      '=': () => this.zoomBy(1.2),
+      '-': () => this.zoomBy(1 / 1.2),
+      '0': () => this.zoomToFit(),
+    }
+    const run = keys[e.key]
+    if (run && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault()
+      run()
+    }
+  }
+}

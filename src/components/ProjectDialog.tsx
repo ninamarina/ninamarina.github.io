@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, type RefObject } from 'react'
 import { accents, type Project } from '../data/content'
 import { DemoPreview } from './DemoPreview'
+import { CanvasDemo } from './demos/CanvasDemo'
 
 export function ProjectDialog({ project, onClose }: { project: Project | null; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -86,9 +87,15 @@ function DialogBody({
 
       {p.demo && (
         <div className="mt-6">
-          <div className="h-60">
-            <DemoPreview kind={p.demo.kind} />
-          </div>
+          {p.demo.kind === 'canvas' ? (
+            <div className="h-[28rem] sm:h-96">
+              <CanvasDemo />
+            </div>
+          ) : (
+            <div className="h-60">
+              <DemoPreview kind={p.demo.kind} />
+            </div>
+          )}
           <p className="mt-2 flex items-center gap-2 text-xs text-subtle">
             <span
               className={`rounded-full px-2 py-0.5 ${
