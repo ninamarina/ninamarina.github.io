@@ -2,8 +2,8 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// Served from https://ninamarina.github.io/portfolio/ on GitHub Pages.
+// Served from https://ninamarina.github.io/ (GitHub Pages user site).
 export default defineConfig({
-  base: '/portfolio/',
+  base: '/',
   plugins: [react(), tailwindcss()],
 })
