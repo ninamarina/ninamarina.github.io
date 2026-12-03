@@ -17,7 +17,9 @@ export interface Connector {
 }
 
 const SELECTION = '#3b82f6'
+const HOVER = '#93b4f8'
 const STICKY_TEXT = '#1c1917'
+const STICKY_RADIUS = 4
 const CORNER = 10
 /** Middle segments this close (in world units) to another connector's line up with it. */
 const SNAP = 12
@@ -32,6 +34,7 @@ export class ConnectorsScene implements Scene<string> {
   connectors: Connector[]
   selected: string | null = null
   dragging: string | null = null
+  hovered: string | null = null
   onChange?: () => void
 
   constructor(stickies: Sticky[], connectors: Connector[]) {
@@ -116,6 +119,10 @@ export class ConnectorsScene implements Scene<string> {
     this.onChange?.()
   }
 
+  onHover(id: string | null) {
+    this.hovered = id
+  }
+
   onBackgroundClick() {
     this.selected = null
     this.onChange?.()
@@ -139,6 +146,10 @@ export class ConnectorsScene implements Scene<string> {
 
     for (const s of this.stickies) drawSticky(ctx, s, s.id === this.dragging)
 
+    // Hover outline hugs the sticky; the selected or dragged one already has the selection box.
+    const hov = this.hovered && this.hovered !== this.selected && !this.dragging && this.stickies.find((s) => s.id === this.hovered)
+    if (hov) drawHover(ctx, hov.rect, zoom)
+
     const sel = this.selected && this.byId(this.selected)
     if (sel) drawSelection(ctx, sel.rect, zoom)
   }
@@ -152,7 +163,7 @@ function drawSticky(ctx: CanvasRenderingContext2D, s: Sticky, lifted: boolean) {
   ctx.shadowOffsetY = lifted ? 8 : 2
   ctx.fillStyle = s.color
   ctx.beginPath()
-  ctx.roundRect(x, y, w, h, 4)
+  ctx.roundRect(x, y, w, h, STICKY_RADIUS)
   ctx.fill()
   ctx.restore()
 
@@ -213,6 +224,15 @@ function drawConnector(ctx: CanvasRenderingContext2D, pts: Vec[], color: string,
   ctx.lineTo(end.x - dir.x * arrow - n.x * arrow * 0.55, end.y - dir.y * arrow - n.y * arrow * 0.55)
   ctx.closePath()
   ctx.fill()
+}
+
+function drawHover(ctx: CanvasRenderingContext2D, r: Rect, zoom: number) {
+  // Same rounded shape as the sticky, constant thickness on screen.
+  ctx.strokeStyle = HOVER
+  ctx.lineWidth = 1.5 / zoom
+  ctx.beginPath()
+  ctx.roundRect(r.x, r.y, r.w, r.h, STICKY_RADIUS)
+  ctx.stroke()
 }
 
 function drawSelection(ctx: CanvasRenderingContext2D, r: Rect, zoom: number) {

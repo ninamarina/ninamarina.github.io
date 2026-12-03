@@ -28,6 +28,8 @@ export interface Scene<Hit = unknown> {
   onDragEnd?(hit: Hit): void
   /** A click or tap on empty canvas. */
   onBackgroundClick?(): void
+  /** What the pointer is over while no button is pressed (null when over nothing or outside). */
+  onHover?(hit: Hit | null): void
   cursor?(hit: Hit | null): string
   contentBounds(): Rect | null
 }
@@ -126,6 +128,7 @@ export class CanvasEngine<Hit = unknown> {
     this.listen('pointerup', this.onPointerUp)
     this.listen('pointercancel', this.onPointerUp)
     this.listen('lostpointercapture', this.onPointerUp)
+    this.listen('pointerleave', this.onPointerLeave)
     this.listen('wheel', this.onWheel, { passive: false })
     this.listen('keydown', this.onKeyDown)
     this.resize()
@@ -337,9 +340,7 @@ export class CanvasEngine<Hit = unknown> {
   private onPointerMove(e: PointerEvent) {
     const p = this.local(e)
     if (!this.pointers.has(e.pointerId)) {
-      // Hover: show what a press would do.
-      const hit = this.scene.hitTest(this.toWorld(p), this.zoom)
-      this.canvas.style.cursor = this.scene.cursor?.(hit) ?? (hit !== null ? 'move' : 'grab')
+      this.hover(p)
       return
     }
     this.pointers.set(e.pointerId, p)
@@ -375,14 +376,26 @@ export class CanvasEngine<Hit = unknown> {
     if (g?.kind === 'pan' && g.moved < 4) this.scene.onBackgroundClick?.()
     // Lifting one finger of a pinch ends the gesture; the other finger doesn't start a pan.
     this.gesture = null
-    if (!this.pointers.size) {
-      const hit = this.scene.hitTest(this.toWorld(this.local(e)), this.zoom)
-      this.canvas.style.cursor = this.scene.cursor?.(hit) ?? (hit !== null ? 'move' : 'grab')
-    }
+    if (!this.pointers.size && e.type === 'pointerup') this.hover(this.local(e))
     this.render()
   }
 
   /** Scrolling zooms around the cursor; panning is done by dragging the background. */
+  /** Hover: tell the scene what's under the pointer, and show what a press would do. */
+  private hover(p: Vec) {
+    const hit = this.scene.hitTest(this.toWorld(p), this.zoom)
+    this.canvas.style.cursor = this.scene.cursor?.(hit) ?? (hit !== null ? 'move' : 'grab')
+    this.scene.onHover?.(hit)
+    this.render()
+  }
+
+  private onPointerLeave(e: PointerEvent) {
+    if (e.pointerType === 'mouse' && !this.pointers.size) {
+      this.scene.onHover?.(null)
+      this.render()
+    }
+  }
+
   private onWheel(e: WheelEvent) {
     e.preventDefault()
     cancelAnimationFrame(this.tween)
