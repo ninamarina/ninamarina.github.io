@@ -150,6 +150,8 @@ export function MiliPeek({
   const reduce = useReducedMotion()
   const [dragOffset, setDragOffset] = useState<number | null>(null)
   const start = useRef({ pointerY: 0, offset: 0 })
+  const lastY = useRef(0)
+  const draggingRef = useRef(false)
 
   const resting = revealed ? PEEK_REVEALED : PEEK_EARS
   const offset = dragOffset ?? resting
@@ -160,20 +162,42 @@ export function MiliPeek({
   const onPointerDown = (e: ReactPointerEvent<HTMLImageElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
     start.current = { pointerY: e.clientY, offset: resting }
+    lastY.current = e.clientY
+    draggingRef.current = true
     setDragOffset(resting)
   }
-  const onPointerMove = (e: ReactPointerEvent<HTMLImageElement>) => {
-    if (dragOffset === null) return
-    const next = start.current.offset + (e.clientY - start.current.pointerY)
-    setDragOffset(Math.min(PEEK_EARS, Math.max(PEEK_MAX, next)))
-  }
-  const onPointerUp = (e: ReactPointerEvent<HTMLImageElement>) => {
-    if (dragOffset === null) return
-    const moved = e.clientY - start.current.pointerY
+  // Ends the drag wherever the pointer was released (on her or not), and settles her up or down.
+  const finish = (clientY: number) => {
+    if (!draggingRef.current) return
+    draggingRef.current = false
+    const moved = clientY - start.current.pointerY
     setDragOffset(null)
     if (!revealed && moved < -PEEK_THRESHOLD) onRevealedChange(true)
     else if (revealed && moved > PEEK_THRESHOLD) onRevealedChange(false)
   }
+  const onPointerMove = (e: ReactPointerEvent<HTMLImageElement>) => {
+    if (dragOffset === null) return
+    // The button was released somewhere we never heard about (e.g. outside the window).
+    if (e.pointerType === 'mouse' && e.buttons === 0) return finish(lastY.current)
+    lastY.current = e.clientY
+    const next = start.current.offset + (e.clientY - start.current.pointerY)
+    setDragOffset(Math.min(PEEK_EARS, Math.max(PEEK_MAX, next)))
+  }
+
+  // Safety net: if the browser drops the pointer capture, still end the drag on release anywhere.
+  useEffect(() => {
+    if (dragOffset === null) return
+    const onUp = (e: PointerEvent) => finish(e.clientY)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+    window.addEventListener('blur', onBlur)
+    function onBlur() { finish(lastY.current) }
+    return () => {
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('blur', onBlur)
+    }
+  })
 
   const dragging = dragOffset !== null
   return (
@@ -187,8 +211,9 @@ export function MiliPeek({
         draggable={false}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerUp={(e) => finish(e.clientY)}
+        onPointerCancel={() => finish(lastY.current)}
+        onLostPointerCapture={() => finish(lastY.current)}
         style={{
           top: PEEK_REST_TOP,
           transform: `translateY(${offset}px)`,
