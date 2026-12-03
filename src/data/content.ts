@@ -268,8 +268,6 @@ export interface Experience {
   company: string
   role: string
   period: string
-  description: string
-  teams?: { name: string; period: string }[]
   accent: Accent
 }
 
@@ -278,38 +276,24 @@ export const experience: Experience[] = [
     company: 'Dialpad',
     role: 'Software Engineer',
     period: 'Sep 2023 – Oct 2026',
-    description: 'AI-powered communications platform. Design systems, Admin experience and AI agents.',
-    teams: [
-      { name: 'Agentic Studio', period: 'Aug – Oct 2026' },
-      { name: 'Core UX', period: 'Feb – Jul 2026' },
-      { name: 'Design Systems (Dialtone)', period: 'Sep 2023 – Jan 2026' },
-    ],
     accent: 'violet',
   },
   {
     company: 'Mural',
-    role: 'Senior Software Engineer → Software Engineer',
+    role: 'Software Engineer → Senior Software Engineer',
     period: 'May 2017 – Jul 2023',
-    description:
-      'Visual collaboration platform. Started on the web UI team, then joined Canvas Core: infinite canvas, connectors and Mind Maps. Helped migrate from JavaScript to TypeScript and from a pub/sub architecture to a reactive one.',
-    teams: [
-      { name: 'Senior Software Engineer · Canvas Core', period: 'Jul 2020 – Jul 2023' },
-      { name: 'Software Engineer · Web UI → Canvas', period: 'May 2017 – Jul 2020' },
-    ],
     accent: 'amber',
   },
   {
     company: 'Freelance',
     role: 'Web Developer',
     period: 'Jul 2015 – Apr 2017',
-    description: 'Designed and built responsive websites for small and medium businesses.',
     accent: 'rose',
   },
   {
     company: 'Ministerio de Economía (Buenos Aires)',
     role: '.NET Developer',
     period: 'Sep 2012 – Jun 2015',
-    description: 'Features and maintenance for an internal system used by economists. C#, web services, Oracle and SQL Server.',
     accent: 'sky',
   },
 ]
