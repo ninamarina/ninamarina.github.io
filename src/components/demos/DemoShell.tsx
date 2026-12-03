@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 import { CanvasEngine, type Scene } from '../../canvas/engine'
+import { isMac } from '../../lib/platform'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type DemoScene = Scene<any> & { onChange?: () => void }
@@ -12,10 +13,10 @@ export interface DemoApi<S extends DemoScene> {
 /**
  * Everything the canvas demos share: the canvas and its engine, zoom controls, and the two modes.
  *
- * - `dialog`: the full demo.
- * - `card`: embedded in the page. Scrolling over it zooms, as in the dialog (the page still scrolls
- *   anywhere else), which also gives away that it's live. A plain click opens the case study. On
- *   touch screens it's view-only, so swiping scrolls the page and a tap opens the case study.
+ * - `dialog`: the full demo; any scroll zooms.
+ * - `card`: embedded in the page. A plain scroll keeps scrolling the page (with a hint), and zoom
+ *   needs ⌘/Ctrl or a trackpad pinch. A plain click opens the case study. On touch screens it's
+ *   view-only, so swiping scrolls the page and a tap opens the case study instead.
  *
  * `children` renders extra overlays (toolbars, editors); it re-renders when the view or scene changes.
  */
@@ -44,6 +45,8 @@ export function DemoShell<S extends DemoScene>({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [api, setApi] = useState<DemoApi<S> | null>(null)
   const [zoom, setZoom] = useState(1)
+  const [scrollHint, setScrollHint] = useState(false)
+  const hintTimer = useRef(0)
   const [, refresh] = useReducer((n: number) => n + 1, 0)
   const createRef = useRef(createScene)
   const activateRef = useRef(onActivate)
@@ -74,6 +77,12 @@ export function DemoShell<S extends DemoScene>({
       onZoomChange: setZoom,
       onViewChange: refresh,
       fitPadding: card ? 24 : 40,
+      wheelZoom: card ? 'modifier' : 'scroll',
+      onScrollPassThrough: () => {
+        setScrollHint(true)
+        clearTimeout(hintTimer.current)
+        hintTimer.current = window.setTimeout(() => setScrollHint(false), 1400)
+      },
     })
     scene.onChange = () => {
       engine.render()
@@ -88,6 +97,7 @@ export function DemoShell<S extends DemoScene>({
     })
     return () => {
       cancelTap()
+      clearTimeout(hintTimer.current)
       el.removeEventListener('dblclick', cancelTap)
       engine.destroy()
     }
@@ -107,11 +117,24 @@ export function DemoShell<S extends DemoScene>({
         tabIndex={0}
         role="application"
         aria-roledescription="canvas"
-        aria-label={label}
+        aria-label={`${label}${card ? ` Hold ${isMac ? 'Command' : 'Control'} and scroll to zoom.` : ''}`}
         className="absolute inset-0 h-full w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-inset"
       />
 
       {api && children?.(api)}
+
+      {card && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 grid place-items-center bg-fg/25 transition-opacity duration-200 ${
+            scrollHint ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <span className="rounded-lg bg-surface px-3 py-1.5 text-sm font-medium text-fg shadow-lg">
+            Hold {isMac ? '⌘' : 'Ctrl'} and scroll to zoom
+          </span>
+        </div>
+      )}
 
       <div className="absolute right-3 bottom-3 flex items-center gap-0.5 rounded-lg border border-line-strong bg-surface/90 p-0.5 font-mono text-xs backdrop-blur">
         <button type="button" className={btn} onClick={() => api?.engine.zoomSmoothly(1 / 1.2)} aria-label="Zoom out">
