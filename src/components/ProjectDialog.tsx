@@ -81,7 +81,7 @@ function DialogBody({
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="ml-auto grid size-9 shrink-0 place-items-center rounded-full border border-line-strong text-muted transition hover:text-fg"
+          className="relative ml-auto grid size-9 shrink-0 place-items-center rounded-full border border-line-strong bg-surface text-muted isolate overflow-hidden transition-[color,border-color] duration-300 ease-out hover:border-fg hover:text-bg before:absolute before:inset-0 before:-z-10 before:translate-y-full before:bg-fg before:transition-transform before:duration-300 before:ease-out hover:before:translate-y-0 motion-reduce:before:transition-none"
         >
           ✕
         </button>

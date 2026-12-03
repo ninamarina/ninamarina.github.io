@@ -30,8 +30,15 @@ const options: { value: ThemePreference; label: string; icon: ReactNode }[] = [
 ]
 
 export function ThemeToggle({ value, onChange }: { value: ThemePreference; onChange: (v: ThemePreference) => void }) {
+  const index = Math.max(0, options.findIndex((o) => o.value === value))
   return (
-    <div role="radiogroup" aria-label="Color theme" className="flex rounded-lg border border-line-strong bg-fg/5 p-0.5">
+    <div role="radiogroup" aria-label="Color theme" className="relative flex rounded-lg border border-line-strong bg-fg/5 p-0.5">
+      {/* The active highlight: one box that slides under the selected option (each is size-7). */}
+      <span
+        aria-hidden="true"
+        style={{ translate: `${index * 100}% 0` }}
+        className="absolute top-0.5 left-0.5 size-7 rounded-md bg-surface shadow-sm transition-[translate] duration-300 ease-out motion-reduce:transition-none"
+      />
       {options.map((o) => {
         const active = o.value === value
         return (
@@ -43,8 +50,8 @@ export function ThemeToggle({ value, onChange }: { value: ThemePreference; onCha
             aria-label={o.label}
             title={o.label}
             onClick={() => onChange(o.value)}
-            className={`grid size-7 place-items-center rounded-md transition ${
-              active ? 'bg-surface text-fg shadow-sm' : 'text-subtle hover:text-fg'
+            className={`relative grid size-7 place-items-center rounded-md transition-colors duration-300 ${
+              active ? 'text-fg' : 'text-subtle hover:text-fg'
             }`}
           >
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

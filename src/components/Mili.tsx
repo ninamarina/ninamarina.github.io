@@ -46,7 +46,7 @@ export function MiliGallery({ open, onClose }: { open: boolean; onClose: () => v
               onClick={onClose}
               aria-label="Close"
               autoFocus
-              className="fixed top-5 right-5 grid size-10 place-items-center rounded-full border border-line-strong bg-surface text-fg-2 transition hover:text-fg"
+              className="fixed top-5 right-5 grid size-10 place-items-center rounded-full border border-line-strong bg-surface text-fg-2 isolate overflow-hidden transition-[color,border-color] duration-300 ease-out hover:border-fg hover:text-bg before:absolute before:inset-0 before:-z-10 before:translate-y-full before:bg-fg before:transition-transform before:duration-300 before:ease-out hover:before:translate-y-0 motion-reduce:before:transition-none"
             >
               ✕
             </button>
