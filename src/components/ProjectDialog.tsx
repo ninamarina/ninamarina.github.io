@@ -92,7 +92,8 @@ function DialogBody({
       {p.demo && (
         <div className="mt-6">
           {p.demo.status === 'live' && liveDemoKinds.includes(p.demo.kind) ? (
-            <div className="h-[28rem] sm:h-[30rem]">
+            // The canvases fill a fixed frame; the dashboard is as tall as its content.
+            <div className={p.demo.kind === 'kpi' ? '' : 'h-[28rem] sm:h-[30rem]'}>
               <LiveDemo kind={p.demo.kind} variant="dialog" />
             </div>
           ) : (

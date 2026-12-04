@@ -73,7 +73,7 @@ export const stats = [
 export type DemoKind = 'canvas' | 'mindmap' | 'kpi' | 'crawler' | 'search'
 
 /** Demos that run live, on their card and in the case study (the rest show a static preview). */
-export const liveDemoKinds: DemoKind[] = ['canvas', 'mindmap']
+export const liveDemoKinds: DemoKind[] = ['canvas', 'mindmap', 'kpi']
 
 export interface Project {
   id: string
@@ -151,7 +151,11 @@ export const projects: Project[] = [
     stack: ['GitHub Actions', 'Google Cloud Storage', 'Cloud Run', 'Node.js', 'AI insights'],
     accent: 'emerald',
     size: 'lg',
-    demo: { kind: 'kpi', label: 'Explore an adoption dashboard with sample data', status: 'soon' },
+    demo: {
+      kind: 'kpi',
+      label: 'Pick a week and the AI insights are written again from its numbers · point at one to see what it is about',
+      status: 'live',
+    },
     links: [{ label: 'Dialtone on GitHub', href: 'https://github.com/dialpad/dialtone' }],
   },
   {

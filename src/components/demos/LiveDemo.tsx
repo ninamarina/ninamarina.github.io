@@ -1,5 +1,6 @@
 import type { DemoKind } from '../../data/content'
 import { CanvasDemo } from './CanvasDemo'
+import { KpiDemo } from './KpiDemo'
 import { MindMapDemo } from './MindMapDemo'
 
 export function LiveDemo({
@@ -12,6 +13,7 @@ export function LiveDemo({
   /** Card only: a plain click on the canvas (see DemoShell). */
   onActivate?: () => void
 }) {
+  if (kind === 'kpi') return <KpiDemo variant={variant} />
   return kind === 'mindmap' ? (
     <MindMapDemo variant={variant} onActivate={onActivate} />
   ) : (

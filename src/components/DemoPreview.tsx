@@ -2,14 +2,13 @@ import type { ReactNode } from 'react'
 import type { DemoKind } from '../data/content'
 
 // Static, decorative previews shown on project cards until each interactive demo is built.
+// (Kinds with a live demo show that instead, so they have none here.)
 export function DemoPreview({ kind }: { kind: DemoKind }) {
   switch (kind) {
     case 'canvas':
       return <CanvasPreview />
     case 'mindmap':
       return <MindMapPreview />
-    case 'kpi':
-      return <KpiPreview />
     case 'crawler':
       return <CrawlerPreview />
     case 'search':
@@ -95,33 +94,6 @@ function MindMapPreview() {
           </g>
         ))}
       </svg>
-    </Frame>
-  )
-}
-
-function KpiPreview() {
-  const bars = [38, 46, 44, 58, 63, 71, 78, 84]
-  return (
-    <Frame>
-      <div className="absolute inset-0 flex flex-col p-4">
-        <div className="flex items-baseline justify-between">
-          <span className="text-xs text-muted">Component adoption</span>
-          <span className="font-mono text-xs text-emerald-700 dark:text-emerald-300">▲ +12%</span>
-        </div>
-        <span className="mt-1 text-2xl font-bold text-fg">84%</span>
-        <div className="mt-auto flex h-20 items-end gap-1.5">
-          {bars.map((h, i) => (
-            <div
-              key={i}
-              style={{ height: `${h}%` }}
-              className={`flex-1 rounded-t ${i === bars.length - 1 ? 'bg-emerald-400' : 'bg-emerald-400/30'}`}
-            />
-          ))}
-        </div>
-        <div className="mt-3 rounded-lg border border-emerald-500/25 bg-emerald-400/10 dark:border-emerald-400/20 dark:bg-emerald-400/5 px-2.5 py-1.5 text-[11px] text-emerald-900 dark:text-emerald-100">
-          ✦ AI insight: 3 teams still use custom buttons
-        </div>
-      </div>
     </Frame>
   )
 }
